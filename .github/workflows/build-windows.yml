@@ -67,6 +67,18 @@ jobs:
           echo "release" >> hash.txt
           echo "BUILD_HASH=$(sha256sum hash.txt | awk '{ print $1 }')" >> $GITHUB_ENV
 
+      - name: Install ATL for MSVC
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -products * -property installationPath
+          Write-Host "Visual Studio: $vsPath"
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe"
+          $args = @('modify', '--installPath', "`"$vsPath`"", '--add', 'Microsoft.VisualStudio.Component.VC.ATL', '--quiet', '--norestart', '--wait')
+          $p = Start-Process -FilePath $installer -ArgumentList $args -Wait -PassThru
+          Write-Host "installer exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { exit 1 }
+
       - name: Native Tools Command Prompt
         uses: Eden-CI/msvc-dev-cmd@master
         with:
