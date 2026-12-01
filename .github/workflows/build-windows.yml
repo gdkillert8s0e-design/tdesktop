@@ -74,11 +74,6 @@ jobs:
           sdk: ${{ env.SDK }}
           toolset: "14.44"
 
-      - name: NuGet sources
-        run: |
-          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
-          nuget sources Add -Source https://api.nuget.org/v3/index.json
-
       - name: ThirdParty cache
         uses: actions/cache@v4
         with:
