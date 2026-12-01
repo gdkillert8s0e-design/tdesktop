@@ -1,0 +1,109 @@
+name: Build Windows x64
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - mod/v7.4.7
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-windows:
+    runs-on: windows-2025
+    timeout-minutes: 350
+    env:
+      Platform: x64
+      TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID || '17349' }}
+      TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH || '344583e45741c457fe1862106095a5eb' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Preflight - toolchain
+        shell: cmd
+        run: |
+          where python
+          python --version
+          where cmake
+          cmake --version
+          echo "VSWHERE:"
+          "%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -products * -format value -property installationVersion || echo no-vswhere
+          "%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -products * -format value -property installationPath || echo none
+          dir "C:\Program Files\Microsoft Visual Studio" 2>nul || echo no-vs-dir
+
+      - name: Restore prepared libraries
+        id: libs
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            Libraries
+            ThirdParty
+            cache_keys
+          key: libs-win64-${{ hashFiles('Telegram/build/prepare/prepare.py', 'Telegram/build/prepare/msvc.py', 'Telegram/build/prepare/qt_version.py') }}
+
+      - name: Setup MSVC x64 environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Prepare third-party libraries
+        shell: cmd
+        run: |
+          call Telegram\build\prepare\win.bat
+          if errorlevel 1 exit /b 1
+
+      - name: Save prepared libraries
+        if: always() && steps.libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            Libraries
+            ThirdParty
+            cache_keys
+          key: libs-win64-${{ hashFiles('Telegram/build/prepare/prepare.py', 'Telegram/build/prepare/msvc.py', 'Telegram/build/prepare/qt_version.py') }}
+
+      - name: Configure
+        shell: cmd
+        run: |
+          cd Telegram
+          call configure.bat x64 -D TDESKTOP_API_ID=%TDESKTOP_API_ID% -D TDESKTOP_API_HASH=%TDESKTOP_API_HASH%
+          if errorlevel 1 exit /b 1
+
+      - name: Build
+        shell: cmd
+        run: |
+          cmake --build Telegram\out --config Release --target Telegram --parallel 4
+          if errorlevel 1 exit /b 1
+
+      - name: Collect artifacts
+        shell: cmd
+        run: |
+          dir Telegram\out /s /b | findstr /i "Telegram.exe" || echo no-exe
+          if not exist dist mkdir dist
+          for /r Telegram\out %%f in (Telegram.exe) do copy "%%f" dist\TelegramMod.exe >nul
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TelegramMod-win64
+          path: dist/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            Telegram/out/*.log
+            Libraries/local/cmake-*.log
+          if-no-files-found: ignore
+          retention-days: 7
