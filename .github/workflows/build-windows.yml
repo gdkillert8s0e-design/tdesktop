@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - mod/v7.4.7
+      - mini-code/**
   pull_request:
     branches:
       - mod/v7.4.7
