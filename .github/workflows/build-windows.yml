@@ -5,6 +5,10 @@ on:
   push:
     branches:
       - mod/v7.4.7
+      - mini-code/**
+  pull_request:
+    branches:
+      - mod/v7.4.7
 
 concurrency:
   group: build-windows-${{ github.ref }}
@@ -25,6 +29,35 @@ jobs:
         shell: cmd
 
     steps:
+      - name: Install ATL for MSVC
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -products * -property installationPath
+          Write-Host "Visual Studio: $vsPath"
+          $atlHeader = Get-ChildItem "$vsPath\VC\Tools\MSVC\*\atlmfc\include\atlbase.h" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($atlHeader) {
+            Write-Host "ATL already present: $($atlHeader.FullName)"
+            exit 0
+          }
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe"
+          for ($i = 1; $i -le 3; $i++) {
+            $p = Start-Process -FilePath $installer -Wait -PassThru -ArgumentList @(
+              'modify', '--installPath', "`"$vsPath`"",
+              '--add', 'Microsoft.VisualStudio.Component.VC.ATL',
+              '--quiet', '--norestart'
+            )
+            Write-Host "attempt $i exit code: $($p.ExitCode)"
+            if ($p.ExitCode -eq 0 -or $p.ExitCode -eq 3010) { break }
+            Start-Sleep -Seconds 30
+          }
+          $atlHeader = Get-ChildItem "$vsPath\VC\Tools\MSVC\*\atlmfc\include\atlbase.h" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $atlHeader) {
+            Write-Host "::error::ATL headers (atlbase.h) not found after install"
+            exit 1
+          }
+          Write-Host "ATL headers: $($atlHeader.FullName)"
+
       - name: Clean up preinstalled software
         shell: pwsh
         run: |
@@ -67,18 +100,6 @@ jobs:
           echo "release" >> hash.txt
           echo "BUILD_HASH=$(sha256sum hash.txt | awk '{ print $1 }')" >> $GITHUB_ENV
 
-      - name: Install ATL for MSVC
-        shell: pwsh
-        run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vsPath = & $vswhere -latest -products * -property installationPath
-          Write-Host "Visual Studio: $vsPath"
-          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe"
-          $args = @('modify', '--installPath', "`"$vsPath`"", '--add', 'Microsoft.VisualStudio.Component.VC.ATL', '--quiet', '--norestart', '--wait')
-          $p = Start-Process -FilePath $installer -ArgumentList $args -Wait -PassThru
-          Write-Host "installer exit code: $($p.ExitCode)"
-          if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { exit 1 }
-
       - name: Native Tools Command Prompt
         uses: Eden-CI/msvc-dev-cmd@master
         with:
@@ -101,6 +122,8 @@ jobs:
           restore-keys: ${{ runner.OS }}-x64-libs-v2-
 
       - name: Prepare third-party libraries
+        env:
+          SKIP_DUMPSYMS: "1"
         run: |
           set CARGO_INCREMENTAL=0
           %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent
