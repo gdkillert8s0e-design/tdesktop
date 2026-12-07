@@ -146,7 +146,6 @@ jobs:
           call configure.bat x64 ^
             %TDESKTOP_BUILD_API% ^
             -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF ^
-            -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF ^
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF
           if errorlevel 1 exit /b 1
