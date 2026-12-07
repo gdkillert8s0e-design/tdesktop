@@ -131,14 +131,22 @@ jobs:
 
       - name: Free up some disk space
         shell: bash
-        run: find "$LibrariesPath" '(' '(' ! '(' -name '*.lib' -o -name '*.dll' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -name '*.pri' -o -path '*/include/*' -o -path '*/plugins/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' ')' -type f ')' -o -empty ')' -delete
+        run: |
+          find "$LibrariesPath" '(' '(' ! '(' -name '*.lib' -o -name '*.dll' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -name '*.pri' -o -path '*/include/*' -o -path '*/plugins/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' ')' -type f ')' -o -empty ')' -delete
+          # Library builds are done: their object files and debug info are dead weight.
+          find "$LibrariesPath" -type d -name 'objects-*' -prune -exec rm -rf {} +
+          find "$LibrariesPath" -type f '(' -name '*.obj' -o -name '*.o' -o -name '*.pdb' -o -name '*.pch' -o -name '*.ilk' -o -name '*.idb' -o -name '*.exp' -o -name '*.tlog' ')' -delete
+          find "$TBUILD/ThirdParty" -type f '(' -name '*.zip' -o -name '*.tar.gz' -o -name '*.tar.xz' -o -name '*.7z' ')' -delete
+          powershell -NoProfile -Command "'disk after cleanup: C: {0:N1} GB free, D: {1:N1} GB free' -f ((Get-PSDrive C).Free/1GB), ((Get-PSDrive D).Free/1GB)"
 
       - name: Configure and build
         run: |
+          powershell -NoProfile -Command "'disk before build: C: {0:N1} GB free, D: {1:N1} GB free' -f ((Get-PSDrive C).Free/1GB), ((Get-PSDrive D).Free/1GB)"
           cd %TBUILD%\%REPO_NAME%\Telegram
           call configure.bat x64 ^
             %TDESKTOP_BUILD_API% ^
             -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF ^
+            -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF ^
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF
           if errorlevel 1 exit /b 1
