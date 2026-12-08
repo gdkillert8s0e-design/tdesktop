@@ -139,6 +139,13 @@ jobs:
           find "$TBUILD/ThirdParty" -type f '(' -name '*.zip' -o -name '*.tar.gz' -o -name '*.tar.xz' -o -name '*.7z' ')' -delete
           powershell -NoProfile -Command "'disk after cleanup: C: {0:N1} GB free, D: {1:N1} GB free' -f ((Get-PSDrive C).Free/1GB), ((Get-PSDrive D).Free/1GB)"
 
+      - name: Configure pagefile
+        uses: al-cheb/configure-pagefile-action@v1.5
+        with:
+          minimum-size: 16GB
+          maximum-size: 32GB
+          disk-root: "D:"
+
       - name: Configure and build
         run: |
           powershell -NoProfile -Command "'disk before build: C: {0:N1} GB free, D: {1:N1} GB free' -f ((Get-PSDrive C).Free/1GB), ((Get-PSDrive D).Free/1GB)"
