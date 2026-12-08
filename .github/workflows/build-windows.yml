@@ -108,18 +108,35 @@ jobs:
           toolset: "14.44"
 
       - name: ThirdParty cache
-        uses: actions/cache@v4
+        id: cache-third-party
+        uses: actions/cache/restore@v4
         with:
           path: ${{ env.TBUILD }}\ThirdParty
           key: ${{ runner.OS }}-${{ runner.arch }}-third-party-v2-${{ env.BUILD_HASH }}
           restore-keys: ${{ runner.OS }}-${{ runner.arch }}-third-party-v2-
 
       - name: Libraries cache
-        uses: actions/cache@v4
+        id: cache-libs
+        uses: actions/cache/restore@v4
         with:
-          path: ${{ env.LibrariesPath }}
-          key: ${{ runner.OS }}-x64-libs-v2-${{ env.BUILD_HASH }}
-          restore-keys: ${{ runner.OS }}-x64-libs-v2-
+          path: |
+            ${{ env.LibrariesPath }}\*
+            !${{ env.LibrariesPath }}\cache_keys
+            !${{ env.LibrariesPath }}\[qQ]t[_-]*
+            ${{ env.LibrariesPath }}\cache_keys\*
+            !${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
+          key: ${{ runner.OS }}-x64-libs-v3-${{ env.BUILD_HASH }}
+          restore-keys: ${{ runner.OS }}-x64-libs-v3-
+
+      - name: Qt cache
+        id: cache-qt
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.LibrariesPath }}\[qQ]t[_-]*
+            ${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
+          key: ${{ runner.OS }}-x64-qt-v3-${{ env.BUILD_HASH }}
+          restore-keys: ${{ runner.OS }}-x64-qt-v3-
 
       - name: Prepare third-party libraries
         env:
@@ -138,6 +155,34 @@ jobs:
           find "$LibrariesPath" -type f '(' -name '*.pdb' -o -name '*.pch' -o -name '*.ilk' -o -name '*.idb' -o -name '*.exp' -o -name '*.tlog' ')' -delete
           find "$TBUILD/ThirdParty" -type f '(' -name '*.zip' -o -name '*.tar.gz' -o -name '*.tar.xz' -o -name '*.7z' ')' -delete
           powershell -NoProfile -Command "'disk after cleanup: C: {0:N1} GB free, D: {1:N1} GB free' -f ((Get-PSDrive C).Free/1GB), ((Get-PSDrive D).Free/1GB)"
+
+      - name: Save ThirdParty cache
+        if: steps.cache-third-party.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: ${{ steps.cache-third-party.outputs.cache-primary-key }}
+
+      - name: Save Libraries cache
+        if: steps.cache-libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.LibrariesPath }}\*
+            !${{ env.LibrariesPath }}\cache_keys
+            !${{ env.LibrariesPath }}\[qQ]t[_-]*
+            ${{ env.LibrariesPath }}\cache_keys\*
+            !${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
+          key: ${{ steps.cache-libs.outputs.cache-primary-key }}
+
+      - name: Save Qt cache
+        if: steps.cache-qt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.LibrariesPath }}\[qQ]t[_-]*
+            ${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
+          key: ${{ steps.cache-qt.outputs.cache-primary-key }}
 
       - name: Configure pagefile
         uses: al-cheb/configure-pagefile-action@v1.5
@@ -167,7 +212,12 @@ jobs:
           mkdir artifact
           copy "%TBUILD%\%REPO_NAME%\out\Release\Telegram.exe" artifact\Telegram.exe
           if errorlevel 1 exit /b 1
-          for /r "%LibrariesPath%" %%f in (windeployqt.exe) do @set WDQ=%%f
+          if exist "%TBUILD%\%REPO_NAME%\out\Release\*.dll" copy "%TBUILD%\%REPO_NAME%\out\Release\*.dll" artifact\
+          for /r "%LibrariesPath%" %%f in (windeployqt.exe) do @if exist "%%f" set WDQ=%%f
+          if not defined WDQ (
+            echo windeployqt.exe not found under %LibrariesPath%
+            exit /b 1
+          )
           "%WDQ%" --release --no-translations --no-compiler-runtime --dir artifact artifact\Telegram.exe
           if errorlevel 1 exit /b 1
           powershell Compress-Archive -Path artifact\* -DestinationPath TelegramMod-win64.zip -Force
