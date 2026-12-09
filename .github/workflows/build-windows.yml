@@ -88,6 +88,15 @@ jobs:
           submodules: recursive
           path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}
 
+      - name: Keep build output on the large disk
+        run: |
+          REM TBUILD is a symlink into C:, so out/ would land there and the
+          REM 40+ GB of build output does not fit next to the Qt libraries.
+          if exist "%TBUILD%\%REPO_NAME%\out" rmdir /s /q "%TBUILD%\%REPO_NAME%\out"
+          mkdir D:\td-out
+          mklink /d "%TBUILD%\%REPO_NAME%\out" D:\td-out
+          if errorlevel 1 exit /b 1
+
       - name: Read SDK version and compute cache hash
         shell: bash
         run: |
