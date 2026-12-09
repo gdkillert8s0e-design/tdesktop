@@ -221,13 +221,11 @@ jobs:
           mkdir artifact
           copy "%TBUILD%\%REPO_NAME%\out\Release\Telegram.exe" artifact\Telegram.exe
           if errorlevel 1 exit /b 1
+          if exist "%TBUILD%\%REPO_NAME%\out\Release\Updater.exe" copy "%TBUILD%\%REPO_NAME%\out\Release\Updater.exe" artifact\
           if exist "%TBUILD%\%REPO_NAME%\out\Release\*.dll" copy "%TBUILD%\%REPO_NAME%\out\Release\*.dll" artifact\
-          for /r "%LibrariesPath%" %%f in (windeployqt.exe) do @if exist "%%f" set WDQ=%%f
-          if not defined WDQ (
-            echo windeployqt.exe not found under %LibrariesPath%
-            exit /b 1
-          )
-          "%WDQ%" --release --no-translations --no-compiler-runtime --dir artifact artifact\Telegram.exe
+          REM Qt and OpenSSL are built static, so Telegram.exe needs no windeployqt.
+          for %%f in (artifact\Telegram.exe) do @echo Telegram.exe size: %%~zf bytes
+          powershell -NoProfile -Command "if ((Get-Item 'artifact\Telegram.exe').Length -lt 20MB) { Write-Host '::error::Telegram.exe is too small, build output looks wrong'; exit 1 }"
           if errorlevel 1 exit /b 1
           powershell Compress-Archive -Path artifact\* -DestinationPath TelegramMod-win64.zip -Force
           if errorlevel 1 exit /b 1
