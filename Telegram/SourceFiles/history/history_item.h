@@ -289,6 +289,16 @@ public:
 	void setIsPinned(bool isPinned);
 	void setStoryInProfile(bool inProfile);
 
+	// StaticGram mod: anti-delete / anti-edit markers.
+	[[nodiscard]] bool modDeleted() const {
+		return _modDeleted;
+	}
+	[[nodiscard]] bool modEdited() const {
+		return _modEdited;
+	}
+	void setModDeleted(bool deleted);
+	void setModEdited(bool edited);
+
 	// For edit media in history_message.
 	void returnSavedMedia();
 	void savePreviousMedia();
@@ -836,6 +846,8 @@ private:
 	BusinessShortcutId _shortcutId = 0;
 	// Service-styled regular messages still accept ordinary content updates.
 	bool _isServiceMessage = false;
+	bool _modDeleted = false;
+	bool _modEdited = false;
 
 	MessageGroupId _groupId = MessageGroupId();
 	EffectId _effectId = 0;

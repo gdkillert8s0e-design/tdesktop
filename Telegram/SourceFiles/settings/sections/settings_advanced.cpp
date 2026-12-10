@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/connection_box.h"
 #include "boxes/download_path_box.h"
 #include "core/application.h"
+#include "mod/mod_settings.h"
 #include "core/core_settings.h"
 #include "core/file_utilities.h"
 #include "core/launcher.h"
@@ -303,6 +304,58 @@ void BuildAutoDownloadSection(SectionBuilder &builder) {
 		{ u"auto"_q, u"download"_q, u"channels"_q, u"media"_q });
 
 	builder.addSkip(st::settingsCheckboxesSkip);
+}
+
+void BuildModSection(SectionBuilder &builder) {
+	builder.addDivider();
+	builder.addSkip();
+	builder.addSubsectionTitle({
+		.id = u"advanced/staticgram"_q,
+		.title = rpl::single(u"StaticGram"_q),
+		.keywords = { u"mod"_q, u"staticgram"_q, u"ghost"_q },
+	});
+
+	const auto addToggle = [&](
+			QString id,
+			QString title,
+			IconDescriptor icon,
+			bool checked,
+			auto setter) {
+		const auto button = builder.addButton({
+			.id = id,
+			.title = rpl::single(title),
+			.icon = icon,
+			.toggled = rpl::single(checked),
+			.keywords = { u"staticgram"_q },
+		});
+		if (button) {
+			button->toggledValue(
+			) | rpl::on_next([=](bool value) {
+				setter(value);
+			}, button->lifetime());
+		}
+	};
+
+	addToggle(
+		u"advanced/staticgram_ghost"_q,
+		u"Режим призрака"_q,
+		{ &st::menuIconLock, IconType::Rounded, &st::windowBgActive },
+		Mod::Ghost(),
+		[](bool value) { Mod::SetGhost(value); });
+
+	addToggle(
+		u"advanced/staticgram_antidelete"_q,
+		u"Анти-удаление"_q,
+		{ &st::menuIconDelete, IconType::Rounded, &st::attentionButtonFg },
+		Mod::AntiDelete(),
+		[](bool value) { Mod::SetAntiDelete(value); });
+
+	addToggle(
+		u"advanced/staticgram_antiedit"_q,
+		u"Анти-правка"_q,
+		{ &st::menuIconEdit, IconType::Rounded, &st::windowActiveTextFg },
+		Mod::AntiEdit(),
+		[](bool value) { Mod::SetAntiEdit(value); });
 }
 
 void BuildWindowTitleSection(SectionBuilder &builder) {
@@ -1366,6 +1419,7 @@ const auto kMeta = BuildHelper({
 		BuildUpdateSection(builder, true);
 	}
 	BuildDataStorageSection(builder);
+	BuildModSection(builder);
 	BuildAutoDownloadSection(builder);
 	BuildWindowTitleSection(builder);
 #if !defined Q_OS_WIN && !defined Q_OS_MACOS

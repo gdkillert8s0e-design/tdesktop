@@ -104,7 +104,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/menu/menu_multiline_action.h"
 #include "ui/widgets/menu/menu_separator.h"
 #include "ui/widgets/pill_tabs.h"
+#include "ui/widgets/labels.h"
 #include "ui/widgets/popup_menu.h"
+
+#include "mod/mod_settings.h"
 #include "ui/delayed_activation.h"
 #include "ui/dynamic_image.h"
 #include "ui/dynamic_thumbnails.h"
@@ -1394,6 +1397,38 @@ void AddTopMessageActions(
 	AddViewStatisticsAction(menu, request, list);
 }
 
+void AddModEditsAction(
+		not_null<Ui::PopupMenu*> menu,
+		const ContextMenuRequest &request,
+		not_null<ListWidget*> list) {
+	if (!request.item
+		|| !request.selectedItems.empty()
+		|| !Mod::HasEdits(request.item->fullId())) {
+		return;
+	}
+	menu->addAction(u"Изменения"_q, crl::guard(list->controller(), [=] {
+		const auto id = request.item->fullId();
+		const auto edits = Mod::EditsFor(id);
+		if (!edits) {
+			return;
+		}
+		list->controller()->uiShow()->showBox(Box([=](
+				not_null<Ui::GenericBox*> box) {
+			box->setTitle(u"История изменений"_q);
+			for (const auto &record : *edits) {
+				box->addRow(object_ptr<Ui::FlatLabel>(
+					box,
+					u"%1\n%2\n→ %3"_q.arg(
+						record.time.toString(u"dd.MM.yyyy HH:mm"_q),
+						record.oldText,
+						record.newText),
+					st::boxLabel));
+			}
+			box->addButton(tr::lng_close(), [=] { box->closeBox(); });
+		}));
+	}), &st::menuIconEdit);
+}
+
 void AddMessageActions(
 		not_null<Ui::PopupMenu*> menu,
 		const ContextMenuRequest &request,
@@ -1403,6 +1438,7 @@ void AddMessageActions(
 	AddOfferAction(menu, request, list);
 	AddSendNowAction(menu, request, list);
 	AddDeleteAction(menu, request, list);
+	AddModEditsAction(menu, request, list);
 	AddDownloadFilesAction(menu, request, list);
 	AddSaveRichHtmlAction(menu, request, list);
 	AddReportAction(menu, request, list);

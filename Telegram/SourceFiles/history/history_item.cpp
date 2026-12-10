@@ -2078,6 +2078,22 @@ void HistoryItem::setStoryInProfile(bool inProfile) {
 	_history->owner().notifyItemDataChange(this);
 }
 
+void HistoryItem::setModDeleted(bool deleted) {
+	if (_modDeleted == deleted) {
+		return;
+	}
+	_modDeleted = deleted;
+	_history->owner().notifyItemDataChange(this);
+}
+
+void HistoryItem::setModEdited(bool edited) {
+	if (_modEdited == edited) {
+		return;
+	}
+	_modEdited = edited;
+	_history->owner().notifyItemDataChange(this);
+}
+
 void HistoryItem::returnSavedMedia() {
 	if (!isEditingMedia()) {
 		return;

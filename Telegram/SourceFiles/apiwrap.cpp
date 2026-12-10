@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "apiwrap.h"
 
+#include "mod/mod_settings.h"
+
 #include "api/api_attached_stickers.h"
 #include "api/api_authorizations.h"
 #include "api/api_blocked_peers.h"
@@ -1500,23 +1502,27 @@ void ApiWrap::markContentsRead(
 			markedIds.push_back(MTP_int(item->id));
 		}
 	}
-	if (!markedIds.isEmpty()) {
+	if (!markedIds.isEmpty() && !Mod::Ghost()) {
 		request(MTPmessages_ReadMessageContents(
 			MTP_vector<MTPint>(markedIds)
 		)).done([=](const MTPmessages_AffectedMessages &result) {
 			applyAffectedMessages(result);
 		}).send();
 	}
-	for (const auto &channelIds : channelMarkedIds) {
-		request(MTPchannels_ReadMessageContents(
-			channelIds.first->inputChannel(),
-			MTP_vector<MTPint>(channelIds.second)
-		)).send();
+	if (!Mod::Ghost()) {
+		for (const auto &channelIds : channelMarkedIds) {
+			request(MTPchannels_ReadMessageContents(
+				channelIds.first->inputChannel(),
+				MTP_vector<MTPint>(channelIds.second)
+			)).send();
+		}
 	}
 }
 
 void ApiWrap::markContentsRead(not_null<HistoryItem*> item) {
 	if (!item->markContentsRead(true) || !item->isRegular()) {
+		return;
+	} else if (Mod::Ghost()) {
 		return;
 	}
 	const auto ids = MTP_vector<MTPint>(1, MTP_int(item->id));

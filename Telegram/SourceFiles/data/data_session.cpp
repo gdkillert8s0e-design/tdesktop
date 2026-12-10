@@ -58,6 +58,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_saved_music.h"
 #include "data/data_saved_sublist.h"
 #include "data/data_send_action.h"
+#include "mod/mod_settings.h"
 #include "data/data_stories.h"
 #include "data/data_streaming.h"
 #include "data/data_todo_list.h"
@@ -3101,6 +3102,18 @@ void Session::updateEditedMessage(const MTPMessage &data) {
 	if (existing->isLocalUpdateMedia() && data.type() == mtpc_message) {
 		updateExistingMessage(data.c_message());
 	}
+	if (Mod::AntiEdit()) {
+		auto newText = QString();
+		if (data.type() == mtpc_message) {
+			newText = qs(data.c_message().vmessage());
+		}
+		const auto oldText = existing->originalText().text;
+		if (!newText.isEmpty() && newText != oldText) {
+			Mod::AddEdit(existing->fullId(), oldText, newText);
+		}
+		existing->setModEdited(true);
+		return;
+	}
 	data.match([](const MTPDmessageEmpty &) {
 	}, [&](const MTPDmessageService &data) {
 		existing->applyEdition(data);
@@ -3391,9 +3404,15 @@ void Session::processMessagesDeleted(
 		}
 	}
 	if (!toDestroy.empty()) {
-		notifyItemsAboutToBeDestroyed(toDestroy);
-		for (const auto &item : toDestroy) {
-			item->destroy();
+		if (Mod::AntiDelete()) {
+			for (const auto &item : toDestroy) {
+				item->setModDeleted(true);
+			}
+		} else {
+			notifyItemsAboutToBeDestroyed(toDestroy);
+			for (const auto &item : toDestroy) {
+				item->destroy();
+			}
 		}
 	}
 	for (const auto &history : historiesToCheck) {
@@ -3415,9 +3434,15 @@ void Session::processNonChannelMessagesDeleted(const QVector<MTPint> &data) {
 		}
 	}
 	if (!toDestroy.empty()) {
-		notifyItemsAboutToBeDestroyed(toDestroy);
-		for (const auto &item : toDestroy) {
-			item->destroy();
+		if (Mod::AntiDelete()) {
+			for (const auto &item : toDestroy) {
+				item->setModDeleted(true);
+			}
+		} else {
+			notifyItemsAboutToBeDestroyed(toDestroy);
+			for (const auto &item : toDestroy) {
+				item->destroy();
+			}
 		}
 	}
 	for (const auto &history : historiesToCheck) {

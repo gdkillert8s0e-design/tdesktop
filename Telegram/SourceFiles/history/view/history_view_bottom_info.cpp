@@ -342,6 +342,17 @@ void BottomInfo::paint(
 			firstLineBottom + st::historyPinTop,
 			outer(right, icon));
 	}
+	if (_data.flags & (Data::Flag::ModDeleted | Data::Flag::ModEdited)) {
+		const auto &icon = (_data.flags & Data::Flag::ModDeleted)
+			? st::menuIconDelete
+			: st::menuIconEdit;
+		right -= st::historySilentWidth;
+		icon.paint(
+			p,
+			right,
+			firstLineBottom + st::historySilentTop,
+			outer(right, icon));
+	}
 	if (!_views.isEmpty()) {
 		const auto viewsWidth = _views.maxWidth();
 		right -= st::historyViewsSpace + viewsWidth;
@@ -619,6 +630,9 @@ QSize BottomInfo::countOptimalSize() {
 	if (_data.flags & Data::Flag::Ephemeral) {
 		width += st::historyEphemeralStateWidth;
 	}
+	if (_data.flags & (Data::Flag::ModDeleted | Data::Flag::ModEdited)) {
+		width += st::historySilentWidth;
+	}
 	_effectMaxWidth = countEffectMaxWidth();
 	width += _effectMaxWidth;
 	const auto dateHeight = (_data.flags & Data::Flag::Sponsored)
@@ -720,6 +734,12 @@ BottomInfo::Data BottomInfoDataFromMessage(not_null<Message*> message) {
 	}
 	if (item->isSending() || item->hasFailed()) {
 		result.flags |= Flag::Sending;
+	}
+	if (item->modDeleted()) {
+		result.flags |= Flag::ModDeleted;
+	}
+	if (item->modEdited()) {
+		result.flags |= Flag::ModEdited;
 	}
 	if (item->isEphemeral()
 		&& !message->hasBubble()

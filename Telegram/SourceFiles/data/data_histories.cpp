@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_text_entities.h"
 #include "apiwrap.h"
 #include "base/random.h"
+#include "mod/mod_settings.h"
 #include "base/unixtime.h"
 #include "core/application.h"
 #include "data/business/data_shortcut_messages.h"
@@ -752,6 +753,13 @@ void Histories::sendReadRequest(not_null<History*> history, State &state) {
 	const auto tillId = state.sentReadTill = base::take(state.willReadTill);
 	state.willReadWhen = 0;
 	state.sentReadDone = false;
+	if (Mod::Ghost()) {
+		state.sentReadDone = true;
+		state.sentReadTill = 0;
+		history->validateMonoAndForumUnread(tillId);
+		sendReadRequests();
+		return;
+	}
 	DEBUG_LOG(("Reading: sending request now with till %1."
 		).arg(tillId.bare));
 	sendRequest(history, RequestType::ReadInbox, [=](Fn<void()> finish) {
