@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "lottie/lottie_icon.h"
 #include "main/main_session.h"
+#include "mod/mod_settings.h"
 #include "ui/chat/chat_style.h"
 #include "ui/chat/message_bubble.h"
 #include "ui/effects/reaction_fly_animation.h"
@@ -36,6 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "styles/style_chat.h"
 #include "styles/style_credits.h"
+#include "styles/style_menu_icons.h"
 
 namespace HistoryView {
 namespace {
@@ -343,18 +345,26 @@ void BottomInfo::paint(
 			outer(right, icon));
 	}
 	if (_data.flags & (Data::Flag::ModDeleted | Data::Flag::ModEdited)) {
-		const auto code = (_data.flags & Data::Flag::ModDeleted)
-			? QString::fromUtf8("\xf0\x9f\x97\x91\xef\xb8\x8f") // 🗑️
-			: QString::fromUtf8("\xe2\x9c\x8f\xef\xb8\x8f"); // ✏️
-		if (const auto emoji = Ui::Emoji::Find(code)) {
-			const auto size = st::historySilentWidth
-				* style::DevicePixelRatio();
-			const auto visible = int(size / style::DevicePixelRatio());
-			const auto top = position.y()
-				+ (st::msgDateFont->height - visible) / 2;
-			right -= visible + 2;
-			Ui::Emoji::Draw(p, emoji, size, right, top);
-		}
+		const auto deleted = (_data.flags & Data::Flag::ModDeleted) != 0;
+		const auto &icon = deleted ? st::menuIconDelete : st::menuIconEdit;
+		const auto color = deleted
+			? Mod::DeleteIconColor()
+			: Mod::EditIconColor();
+		const auto ratio = style::DevicePixelRatio();
+		const auto target = st::historySilentWidth;
+		const auto scale = (target * ratio * 100) / icon.height();
+		auto image = icon.instance(color, scale, true);
+		image.setDevicePixelRatio(ratio);
+		const auto width = int(image.width() / ratio);
+		const auto height = int(image.height() / ratio);
+		right -= width + 2;
+		p.drawImage(
+			QRect(
+				right,
+				position.y() + (st::msgDateFont->height - height) / 2,
+				width,
+				height),
+			image);
 	}
 	if (!_views.isEmpty()) {
 		const auto viewsWidth = _views.maxWidth();

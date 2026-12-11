@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/connection_box.h"
 #include "boxes/download_path_box.h"
 #include "core/application.h"
+#include "mod/mod_colors_box.h"
 #include "mod/mod_settings.h"
 #include "core/core_settings.h"
 #include "core/file_utilities.h"
@@ -356,6 +357,24 @@ void BuildModSection(SectionBuilder &builder) {
 		{ &st::menuIconEdit, IconType::Rounded, &st::windowActiveTextFg },
 		Mod::AntiEdit(),
 		[](bool value) { Mod::SetAntiEdit(value); });
+
+	const auto controller = builder.controller();
+	builder.addButton({
+		.id = u"advanced/staticgram_colors"_q,
+		.title = rpl::single(u"Цвет значков"_q),
+		.icon = { &st::menuIconSettings, IconType::Rounded, &st::windowBgOver },
+		.onClick = [=] {
+			if (controller) {
+				Mod::ShowIconColorsBox(controller);
+			}
+		},
+		.keywords = {
+			u"staticgram"_q,
+			u"цвет"_q,
+			u"корзина"_q,
+			u"карандаш"_q,
+		},
+	});
 }
 
 void BuildWindowTitleSection(SectionBuilder &builder) {

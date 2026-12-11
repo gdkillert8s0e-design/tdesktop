@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QFile>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtGui/QColor>
 
 #include <map>
 #include <utility>
@@ -33,6 +34,8 @@ struct Settings {
 	bool ghost = false;
 	bool antiDelete = false;
 	bool antiEdit = false;
+	QString deleteIconColor = u"#8a8f99"_q;
+	QString editIconColor = u"#8a8f99"_q;
 };
 
 inline QString SettingsFilePath() {
@@ -48,6 +51,14 @@ inline Settings &Current() {
 			result.ghost = json.value(u"ghost"_q).toBool();
 			result.antiDelete = json.value(u"antiDelete"_q).toBool();
 			result.antiEdit = json.value(u"antiEdit"_q).toBool();
+			const auto deleteColor = json.value(u"deleteIconColor"_q).toString();
+			if (!deleteColor.isEmpty()) {
+				result.deleteIconColor = deleteColor;
+			}
+			const auto editColor = json.value(u"editIconColor"_q).toString();
+			if (!editColor.isEmpty()) {
+				result.editIconColor = editColor;
+			}
 		}
 		return result;
 	}();
@@ -60,6 +71,8 @@ inline void Save() {
 	json.insert(u"ghost"_q, settings.ghost);
 	json.insert(u"antiDelete"_q, settings.antiDelete);
 	json.insert(u"antiEdit"_q, settings.antiEdit);
+	json.insert(u"deleteIconColor"_q, settings.deleteIconColor);
+	json.insert(u"editIconColor"_q, settings.editIconColor);
 	QDir().mkpath(cWorkingDir() + u"tdata"_q);
 	auto file = QFile(SettingsFilePath());
 	if (file.open(QIODevice::WriteOnly)) {
@@ -91,6 +104,24 @@ inline void SetAntiDelete(bool value) {
 
 inline void SetAntiEdit(bool value) {
 	Current().antiEdit = value;
+	Save();
+}
+
+inline QColor DeleteIconColor() {
+	return QColor(Current().deleteIconColor);
+}
+
+inline QColor EditIconColor() {
+	return QColor(Current().editIconColor);
+}
+
+inline void SetDeleteIconColor(QString value) {
+	Current().deleteIconColor = std::move(value);
+	Save();
+}
+
+inline void SetEditIconColor(QString value) {
+	Current().editIconColor = std::move(value);
 	Save();
 }
 
