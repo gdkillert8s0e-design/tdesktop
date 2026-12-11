@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text.h"
 #include "window/window_session_controller.h"
 
+#include "styles/style_basic.h"
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
 #include "styles/style_widgets.h"
