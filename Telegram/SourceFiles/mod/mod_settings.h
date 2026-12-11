@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QJsonObject>
 
 #include <map>
+#include <utility>
 #include <vector>
 
 // StaticGram mod layer: ghost mode, anti-delete and anti-edit.
@@ -115,13 +116,13 @@ inline void AddEdit(FullMsgId id, QString oldText, QString newText) {
 inline bool HasEdits(FullMsgId id) {
 	const auto &storage = EditsStorage();
 	const auto i = storage.find(EditKeyFor(id));
-	return (i != end(storage)) && !i->second.empty();
+	return (i != storage.end()) && !i->second.empty();
 }
 
 inline const std::vector<EditRecord> *EditsFor(FullMsgId id) {
 	const auto &storage = EditsStorage();
 	const auto i = storage.find(EditKeyFor(id));
-	return (i != end(storage)) ? &i->second : nullptr;
+	return (i != storage.end()) ? &i->second : nullptr;
 }
 
 } // namespace Mod

@@ -104,6 +104,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/menu/menu_multiline_action.h"
 #include "ui/widgets/menu/menu_separator.h"
 #include "ui/widgets/pill_tabs.h"
+#include "ui/layers/generic_box.h"
 #include "ui/widgets/labels.h"
 #include "ui/widgets/popup_menu.h"
 
@@ -119,6 +120,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
 
+#include "styles/style_boxes.h"
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
 #include "styles/style_layers.h"
@@ -1406,8 +1408,8 @@ void AddModEditsAction(
 		|| !Mod::HasEdits(request.item->fullId())) {
 		return;
 	}
+	const auto id = request.item->fullId();
 	menu->addAction(u"Изменения"_q, crl::guard(list->controller(), [=] {
-		const auto id = request.item->fullId();
 		const auto edits = Mod::EditsFor(id);
 		if (!edits) {
 			return;
