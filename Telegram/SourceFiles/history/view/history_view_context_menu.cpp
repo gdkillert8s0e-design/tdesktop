@@ -108,6 +108,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/labels.h"
 #include "ui/widgets/popup_menu.h"
 
+#include "mod/mod_edits_box.h"
 #include "mod/mod_settings.h"
 #include "ui/delayed_activation.h"
 #include "ui/dynamic_image.h"
@@ -1410,24 +1411,7 @@ void AddModEditsAction(
 	}
 	const auto id = request.item->fullId();
 	menu->addAction(u"Изменения"_q, crl::guard(list->controller(), [=] {
-		const auto edits = Mod::EditsFor(id);
-		if (!edits) {
-			return;
-		}
-		list->controller()->uiShow()->showBox(Box([=](
-				not_null<Ui::GenericBox*> box) {
-			box->setTitle(u"История изменений"_q);
-			for (const auto &record : *edits) {
-				box->addRow(object_ptr<Ui::FlatLabel>(
-					box,
-					u"%1\n%2\n→ %3"_q.arg(
-						record.time.toString(u"dd.MM.yyyy HH:mm"_q),
-						record.oldText,
-						record.newText),
-					st::boxLabel));
-			}
-			box->addButton(tr::lng_close(), [=] { box->closeBox(); });
-		}));
+		Mod::ShowEdits(list->controller(), id);
 	}), &st::menuIconEdit);
 }
 

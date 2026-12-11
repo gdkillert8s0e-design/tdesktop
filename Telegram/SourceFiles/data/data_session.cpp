@@ -3102,17 +3102,14 @@ void Session::updateEditedMessage(const MTPMessage &data) {
 	if (existing->isLocalUpdateMedia() && data.type() == mtpc_message) {
 		updateExistingMessage(data.c_message());
 	}
-	if (Mod::AntiEdit()) {
-		auto newText = QString();
-		if (data.type() == mtpc_message) {
-			newText = qs(data.c_message().vmessage());
-		}
+	if (Mod::AntiEdit() && data.type() == mtpc_message) {
+		const auto newText = qs(data.c_message().vmessage());
 		const auto oldText = existing->originalText().text;
 		if (!newText.isEmpty() && newText != oldText) {
 			Mod::AddEdit(existing->fullId(), oldText, newText);
+			existing->setModEdited(true);
+			return;
 		}
-		existing->setModEdited(true);
-		return;
 	}
 	data.match([](const MTPDmessageEmpty &) {
 	}, [&](const MTPDmessageService &data) {

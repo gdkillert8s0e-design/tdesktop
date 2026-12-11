@@ -36,7 +36,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "styles/style_chat.h"
 #include "styles/style_credits.h"
-#include "styles/style_menu_icons.h"
 
 namespace HistoryView {
 namespace {
@@ -344,15 +343,18 @@ void BottomInfo::paint(
 			outer(right, icon));
 	}
 	if (_data.flags & (Data::Flag::ModDeleted | Data::Flag::ModEdited)) {
-		const auto &icon = (_data.flags & Data::Flag::ModDeleted)
-			? st::menuIconDelete
-			: st::menuIconEdit;
-		right -= st::historySilentWidth;
-		icon.paint(
-			p,
-			right,
-			firstLineBottom + st::historySilentTop,
-			outer(right, icon));
+		const auto code = (_data.flags & Data::Flag::ModDeleted)
+			? QString::fromUtf8("\xf0\x9f\x97\x91\xef\xb8\x8f") // 🗑️
+			: QString::fromUtf8("\xe2\x9c\x8f\xef\xb8\x8f"); // ✏️
+		if (const auto emoji = Ui::Emoji::Find(code)) {
+			const auto size = st::historySilentWidth
+				* style::DevicePixelRatio();
+			const auto visible = int(size / style::DevicePixelRatio());
+			const auto top = position.y()
+				+ (st::msgDateFont->height - visible) / 2;
+			right -= visible + 2;
+			Ui::Emoji::Draw(p, emoji, size, right, top);
+		}
 	}
 	if (!_views.isEmpty()) {
 		const auto viewsWidth = _views.maxWidth();
