@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "styles/style_chat.h"
 #include "styles/style_credits.h"
+#include "styles/style_menu_icons.h"
 
 namespace HistoryView {
 namespace {
