@@ -634,7 +634,7 @@ QSize BottomInfo::countOptimalSize() {
 		width += st::historyEphemeralStateWidth;
 	}
 	if (_data.flags & (Data::Flag::ModDeleted | Data::Flag::ModEdited)) {
-		width += st::historySilentWidth;
+		width += st::historySilentWidth + 2;
 	}
 	_effectMaxWidth = countEffectMaxWidth();
 	width += _effectMaxWidth;
