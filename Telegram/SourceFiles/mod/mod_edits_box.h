@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "ui/layers/generic_box.h"
 #include "ui/layers/show.h"
+#include "ui/painter.h"
 #include "ui/rp_widget.h"
 #include "ui/text/text.h"
 #include "window/window_session_controller.h"
@@ -103,7 +104,7 @@ protected:
 	}
 
 	void paintEvent(QPaintEvent *e) override {
-		auto p = QPainter(this);
+		auto p = Ui::Painter(this);
 		p.setRenderHint(QPainter::Antialiasing);
 		p.fillRect(rect(), st::windowBg->c);
 
@@ -154,7 +155,8 @@ protected:
 				p,
 				left + kBubblePadding,
 				entry.top + kBubblePadding,
-				entry.textWidth);
+				entry.textWidth,
+				style::al_top);
 
 			p.setFont(st::msgDateFont);
 			p.setPen(st::historyTextOutFg->c);
