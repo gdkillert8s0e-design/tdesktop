@@ -3108,7 +3108,6 @@ void Session::updateEditedMessage(const MTPMessage &data) {
 		if (!newText.isEmpty() && newText != oldText) {
 			Mod::AddEdit(existing->fullId(), oldText, newText);
 			existing->setModEdited(true);
-			return;
 		}
 	}
 	data.match([](const MTPDmessageEmpty &) {

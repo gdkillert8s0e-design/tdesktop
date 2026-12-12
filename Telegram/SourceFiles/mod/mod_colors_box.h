@@ -93,4 +93,52 @@ inline void ShowIconColorsBox(
 	}));
 }
 
+inline void ShowSettingsBox(
+		not_null<Window::SessionController*> controller) {
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setTitle(rpl::single(u"StaticGram"_q));
+		const auto addToggle = [&](
+				QString title,
+				bool value,
+				auto setter) {
+			const auto button = box->addRow(
+				object_ptr<Ui::SettingsButton>(
+					box,
+					rpl::single(title + (value
+						? u" — включено"_q
+						: u" — выключено"_q)),
+					st::settingsButton));
+			button->setClickedCallback([=] {
+				setter(!value);
+				box->closeBox();
+				ShowSettingsBox(controller);
+			});
+		};
+		addToggle(
+			u"Режим призрака"_q,
+			Ghost(),
+			[](bool value) { SetGhost(value); });
+		addToggle(
+			u"Анти-удаление"_q,
+			AntiDelete(),
+			[](bool value) { SetAntiDelete(value); });
+		addToggle(
+			u"Анти-правка"_q,
+			AntiEdit(),
+			[](bool value) { SetAntiEdit(value); });
+		const auto colors = box->addRow(
+			object_ptr<Ui::SettingsButton>(
+				box,
+				rpl::single(u"Цвет значков"_q),
+				st::settingsButton));
+		colors->setClickedCallback([=] {
+			box->closeBox();
+			ShowIconColorsBox(controller);
+		});
+		box->addButton(tr::lng_close(), [=] {
+			box->closeBox();
+		});
+	}));
+}
+
 } // namespace Mod

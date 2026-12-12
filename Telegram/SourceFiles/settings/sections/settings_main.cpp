@@ -43,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_domain.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
+#include "mod/mod_colors_box.h"
 #include "menu/menu_checked_action.h"
 #include "settings/cloud_password/settings_cloud_password_input.h"
 #include "settings/sections/settings_advanced.h"
@@ -376,6 +377,24 @@ void BuildSectionButtons(SectionBuilder &builder) {
 			.keywords = { u"profile"_q, u"edit"_q, u"information"_q },
 		});
 	}
+
+	builder.addButton({
+		.id = u"main/staticgram"_q,
+		.title = rpl::single(u"StaticGram"_q),
+		.icon = { &st::menuIconSettings, IconType::Rounded, &st::attentionButtonFg },
+		.onClick = [=] {
+			if (controller) {
+				Mod::ShowSettingsBox(controller);
+			}
+		},
+		.keywords = {
+			u"staticgram"_q,
+			u"мод"_q,
+			u"призрак"_q,
+			u"анти-удаление"_q,
+			u"анти-правка"_q,
+		},
+	});
 
 	builder.addSectionButton({
 		.title = tr::lng_settings_section_notify(),
