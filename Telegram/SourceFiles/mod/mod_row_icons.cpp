@@ -93,7 +93,7 @@ public:
 private:
 	Main::Session *_session = nullptr;
 	mtpRequestId _requestId = 0;
-	base::flat_map<QString, DocumentData*> _docs;
+	base::flat_map<QString, not_null<DocumentData*>> _docs;
 	rpl::event_stream<> _updated;
 
 };
