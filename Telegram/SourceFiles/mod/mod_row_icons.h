@@ -7,7 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
-#include "base/function.h"
+#include "base/basic_types.h"
 #include "ui/style/style_core.h"
 #include "ui/text/text_custom_emoji.h"
 
