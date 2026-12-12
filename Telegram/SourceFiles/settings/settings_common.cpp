@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/timer.h"
 #include "lottie/lottie_icon.h"
 #include "menu/menu_send_details.h"
+#include "mod/mod_row_icons.h"
 #include "settings/settings_key_navigation.h"
 #include "ui/effects/animations.h"
 #include "ui/effects/premium_graphics.h"
@@ -436,7 +437,9 @@ void AddButtonIcon(
 		}
 		Ui::RpWidget widget;
 		Icon icon;
+		std::unique_ptr<Ui::Text::CustomEmoji> pack;
 	};
+	const auto source = descriptor.icon;
 	const auto icon = button->lifetime().make_state<IconWidget>(
 		button,
 		std::move(descriptor));
@@ -450,11 +453,32 @@ void AddButtonIcon(
 			(size.height() - icon->widget.height()) / 2,
 			size.width());
 	}, icon->widget.lifetime());
+
+	const auto refresh = [=] {
+		icon->pack = Mod::RowIcons::MakeEmoji(
+			source,
+			[=] { icon->widget.update(); },
+			icon->icon.width());
+		icon->widget.update();
+	};
 	icon->widget.paintRequest(
 	) | rpl::on_next([=] {
 		auto p = QPainter(&icon->widget);
-		icon->icon.paint(p, 0, 0);
+		if (icon->pack) {
+			icon->pack->paint(p, {
+				.textColor = st::windowFg->c,
+				.now = crl::now(),
+				.position = QPoint(0, 0),
+			});
+		} else if (!Mod::RowIcons::Has(source)) {
+			icon->icon.paint(p, 0, 0);
+		}
 	}, icon->widget.lifetime());
+	refresh();
+	if (!icon->pack) {
+		Mod::RowIcons::Updated(
+		) | rpl::on_next(refresh, icon->widget.lifetime());
+	}
 }
 
 object_ptr<Button> CreateButtonWithIcon(
