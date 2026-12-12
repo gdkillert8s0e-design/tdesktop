@@ -12,7 +12,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "rpl/producer.h"
 #include "settings/settings_common.h"
+#include "styles/style_settings.h"
 #include "ui/layers/generic_box.h"
+#include "ui/widgets/buttons.h"
 #include "window/window_session_controller.h"
 
 #include <utility>

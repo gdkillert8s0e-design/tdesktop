@@ -105,7 +105,7 @@ protected:
 	}
 
 	void paintEvent(QPaintEvent *e) override {
-		auto p = Ui::Painter(this);
+		Painter p(this);
 		p.setRenderHint(QPainter::Antialiasing);
 		p.fillRect(rect(), st::windowBg->c);
 
