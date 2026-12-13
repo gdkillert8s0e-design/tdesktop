@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 
 #include "mod/mod_settings.h"
+#include "mod/mod_user_bot.h"
 
 #include "api/api_attached_stickers.h"
 #include "api/api_authorizations.h"
@@ -4814,6 +4815,16 @@ void ApiWrap::sendMessage(
 	const auto history = message.action.history;
 	const auto peer = history->peer;
 	const auto &textWithTags = message.textWithTags;
+
+	if (Mod::UserBot::TryHandle(history, textWithTags.text)) {
+		return;
+	}
+	if (Mod::SilentSend()) {
+		message.action.options.silent = true;
+	}
+	if (const auto ttl = Mod::SelfDestruct(); ttl > 0) {
+		message.action.options.ttlSeconds = ttl;
+	}
 
 	auto action = message.action;
 	action.generateLocal = true;

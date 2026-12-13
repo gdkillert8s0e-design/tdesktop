@@ -12,11 +12,19 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_custom_emoji.h"
 
 #include <memory>
+#include <QtCore/QRect>
 #include <rpl/producer.h>
+
+class QPainter;
 
 namespace Mod::RowIcons {
 
 [[nodiscard]] bool Has(const style::icon *icon);
+
+void PaintFallback(
+	QPainter &p,
+	const QRect &rect,
+	const style::icon *icon);
 
 std::unique_ptr<Ui::Text::CustomEmoji> MakeEmoji(
 	const style::icon *icon,

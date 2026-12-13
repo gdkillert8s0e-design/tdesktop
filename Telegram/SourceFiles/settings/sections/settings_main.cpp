@@ -56,6 +56,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_notifications.h"
 #include "settings/sections/settings_premium.h"
 #include "settings/sections/settings_privacy_security.h"
+#include "settings/sections/settings_staticgram.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_codes.h"
 #include "settings/settings_common_session.h"
@@ -378,15 +379,10 @@ void BuildSectionButtons(SectionBuilder &builder) {
 		});
 	}
 
-	builder.addButton({
-		.id = u"main/staticgram"_q,
+	builder.addSectionButton({
 		.title = rpl::single(u"StaticGram"_q),
+		.targetSection = StaticGramId(),
 		.icon = { &st::menuIconSettings, IconType::Rounded, &st::attentionButtonFg },
-		.onClick = [=] {
-			if (controller) {
-				Mod::ShowSettingsBox(controller);
-			}
-		},
 		.keywords = {
 			u"staticgram"_q,
 			u"мод"_q,

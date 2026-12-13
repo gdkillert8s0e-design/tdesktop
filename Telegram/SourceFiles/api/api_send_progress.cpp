@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "history/history.h"
 #include "main/main_session.h"
+#include "mod/mod_settings.h"
 
 namespace Api {
 namespace {
@@ -65,6 +66,9 @@ void SendProgressManager::update(
 		SendProgressType type,
 		int progress) {
 	const auto peer = history->peer;
+	if (Mod::HideTyping() && type == SendProgressType::Typing) {
+		return;
+	}
 	if (peer->isSelf()
 		|| (peer->isChannel()
 			&& !peer->isMegagroup()

@@ -1793,6 +1793,8 @@ PRIVATE
     menu/menu_ttl_validator.h
     mod/mod_row_icons.cpp
     mod/mod_row_icons.h
+    mod/mod_user_bot.cpp
+    mod/mod_user_bot.h
     mtproto/config_loader.cpp
     mtproto/config_loader.h
     mtproto/connection_abstract.cpp
@@ -2089,6 +2091,8 @@ PRIVATE
     settings/sections/settings_local_storage.cpp
     settings/sections/settings_local_storage.h
     settings/sections/settings_main.cpp
+    settings/sections/settings_staticgram.cpp
+    settings/sections/settings_staticgram.h
     settings/sections/settings_main.h
     settings/settings_recent_searches.cpp
     settings/settings_recent_searches.h

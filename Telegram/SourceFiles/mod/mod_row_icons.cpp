@@ -20,6 +20,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_menu_icons.h"
 
 #include <crl/crl_time.h>
+#include <QtGui/QColor>
+#include <QtGui/QPainter>
+#include <algorithm>
+#include <array>
 #include <map>
 #include <rpl/event_stream.h>
 
@@ -226,6 +230,52 @@ std::unique_ptr<Ui::Text::CustomEmoji> MakeEmoji(
 
 rpl::producer<> Updated() {
 	return Pack::Instance().updated();
+}
+
+void PaintFallback(
+		QPainter &p,
+		const QRect &rect,
+		const style::icon *icon) {
+	if (!icon || rect.isEmpty()) {
+		return;
+	}
+	static const auto palette = std::array<QColor, 8>{
+		QColor(229, 72, 77),
+		QColor(242, 139, 30),
+		QColor(214, 170, 30),
+		QColor(46, 160, 90),
+		QColor(44, 139, 216),
+		QColor(122, 90, 216),
+		QColor(31, 168, 160),
+		QColor(216, 74, 142),
+	};
+	const auto &map = EmojiByIcon();
+	auto index = 0;
+	auto found = false;
+	for (const auto &entry : map) {
+		if (entry.first == icon) {
+			found = true;
+			break;
+		}
+		++index;
+	}
+	if (!found) {
+		index = int((reinterpret_cast<quintptr>(icon) >> 5) % palette.size());
+	}
+	const auto side = std::min(rect.width(), rect.height());
+	const auto center = rect.center();
+	p.save();
+	p.setRenderHint(QPainter::Antialiasing, true);
+	p.setPen(Qt::NoPen);
+	p.setBrush(palette[index % int(palette.size())]);
+	p.drawEllipse(
+		QPointF(center.x() + 0.5, center.y() + 0.5),
+		side / 2.0 - 0.5,
+		side / 2.0 - 0.5);
+	p.translate(center.x(), center.y());
+	p.scale(0.62, 0.62);
+	icon->paint(p, -(side / 2), -(side / 2));
+	p.restore();
 }
 
 } // namespace Mod::RowIcons

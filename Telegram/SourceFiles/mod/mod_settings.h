@@ -34,6 +34,10 @@ struct Settings {
 	bool ghost = false;
 	bool antiDelete = false;
 	bool antiEdit = false;
+	bool silentSend = false;
+	bool hideTyping = false;
+	bool userBot = true;
+	int selfDestruct = 0;
 	QString deleteIconColor = u"#8a8f99"_q;
 	QString editIconColor = u"#8a8f99"_q;
 };
@@ -51,6 +55,12 @@ inline Settings &Current() {
 			result.ghost = json.value(u"ghost"_q).toBool();
 			result.antiDelete = json.value(u"antiDelete"_q).toBool();
 			result.antiEdit = json.value(u"antiEdit"_q).toBool();
+			result.silentSend = json.value(u"silentSend"_q).toBool();
+			result.hideTyping = json.value(u"hideTyping"_q).toBool();
+			if (json.contains(u"userBot"_q)) {
+				result.userBot = json.value(u"userBot"_q).toBool();
+			}
+			result.selfDestruct = json.value(u"selfDestruct"_q).toInt();
 			const auto deleteColor = json.value(u"deleteIconColor"_q).toString();
 			if (!deleteColor.isEmpty()) {
 				result.deleteIconColor = deleteColor;
@@ -71,6 +81,10 @@ inline void Save() {
 	json.insert(u"ghost"_q, settings.ghost);
 	json.insert(u"antiDelete"_q, settings.antiDelete);
 	json.insert(u"antiEdit"_q, settings.antiEdit);
+	json.insert(u"silentSend"_q, settings.silentSend);
+	json.insert(u"hideTyping"_q, settings.hideTyping);
+	json.insert(u"userBot"_q, settings.userBot);
+	json.insert(u"selfDestruct"_q, settings.selfDestruct);
 	json.insert(u"deleteIconColor"_q, settings.deleteIconColor);
 	json.insert(u"editIconColor"_q, settings.editIconColor);
 	QDir().mkpath(cWorkingDir() + u"tdata"_q);
@@ -90,6 +104,42 @@ inline bool AntiDelete() {
 
 inline bool AntiEdit() {
 	return Current().antiEdit;
+}
+
+inline bool SilentSend() {
+	return Current().silentSend;
+}
+
+inline bool HideTyping() {
+	return Current().hideTyping;
+}
+
+inline bool UserBot() {
+	return Current().userBot;
+}
+
+inline int SelfDestruct() {
+	return Current().selfDestruct;
+}
+
+inline void SetSilentSend(bool value) {
+	Current().silentSend = value;
+	Save();
+}
+
+inline void SetHideTyping(bool value) {
+	Current().hideTyping = value;
+	Save();
+}
+
+inline void SetUserBot(bool value) {
+	Current().userBot = value;
+	Save();
+}
+
+inline void SetSelfDestruct(int value) {
+	Current().selfDestruct = value;
+	Save();
 }
 
 inline void SetGhost(bool value) {
