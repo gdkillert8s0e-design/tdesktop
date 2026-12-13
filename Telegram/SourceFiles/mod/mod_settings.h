@@ -114,7 +114,7 @@ inline bool HideTyping() {
 	return Current().hideTyping;
 }
 
-inline bool UserBot() {
+inline bool UserBotEnabled() {
 	return Current().userBot;
 }
 
@@ -132,7 +132,7 @@ inline void SetHideTyping(bool value) {
 	Save();
 }
 
-inline void SetUserBot(bool value) {
+inline void SetUserBotEnabled(bool value) {
 	Current().userBot = value;
 	Save();
 }

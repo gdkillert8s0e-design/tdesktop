@@ -201,9 +201,9 @@ private:
 		}
 		auto value = 0.;
 		auto ok = false;
-		value = _text.mid(start, _pos - start).replace(
-			QChar(','),
-			QChar('.')).toDouble(&ok);
+		auto number = _text.mid(start, _pos - start);
+		number.replace(QChar(','), QChar('.'));
+		value = number.toDouble(&ok);
 		if (!ok) {
 			_ok = false;
 		}
@@ -422,8 +422,12 @@ struct Reply {
 			return true;
 		}
 		auto ok = false;
-		const auto number = parts[0].replace(QChar(','), QChar('.')).toDouble(&ok);
-		const auto percent = parts[1].replace(QChar(','), QChar('.')).toDouble(&ok);
+		auto numberText = parts[0];
+		auto percentText = parts[1];
+		numberText.replace(QChar(','), QChar('.'));
+		percentText.replace(QChar(','), QChar('.'));
+		const auto number = numberText.toDouble(&ok);
+		const auto percent = percentText.toDouble(&ok);
 		out.texts = { ok
 			? (QString::number(number) + u" от "_q
 				+ QString::number(percent) + u"% = "_q
@@ -439,7 +443,9 @@ struct Reply {
 			return true;
 		}
 		auto ok = false;
-		const auto value = parts[0].replace(QChar(','), QChar('.')).toDouble(&ok);
+		auto valueText = parts[0];
+		valueText.replace(QChar(','), QChar('.'));
+		const auto value = valueText.toDouble(&ok);
 		const auto unit = parts[1].toLower();
 		const auto factors = std::map<QString, std::pair<double, QString>>{
 			{ u"km"_q, { 1000., u"м"_q } },
@@ -613,7 +619,7 @@ struct Reply {
 } // namespace
 
 bool TryHandle(History *history, const QString &text) {
-	if (!history || !Mod::UserBot()) {
+	if (!history || !Mod::UserBotEnabled()) {
 		return false;
 	}
 	const auto trimmed = text.trimmed();

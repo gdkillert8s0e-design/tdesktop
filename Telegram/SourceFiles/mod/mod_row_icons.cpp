@@ -274,7 +274,7 @@ void PaintFallback(
 		side / 2.0 - 0.5);
 	p.translate(center.x(), center.y());
 	p.scale(0.62, 0.62);
-	icon->paint(p, -(side / 2), -(side / 2));
+	icon->paint(p, -(side / 2), -(side / 2), side);
 	p.restore();
 }
 

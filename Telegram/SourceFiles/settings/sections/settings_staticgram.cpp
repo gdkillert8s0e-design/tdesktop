@@ -12,8 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mod/mod_settings.h"
 #include "settings/settings_common.h"
 #include "settings/settings_common_session.h"
-#include "ui/animation.h"
-#include "ui/ui_utility.h"
+#include "ui/rp_widget.h"
 #include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
 #include "ui/wrap/vertical_layout.h"
@@ -151,8 +150,8 @@ void StaticGram::setupContent() {
 		content,
 		rpl::single(u"Команды в чате (.spam и другие)"_q),
 		&st::menuIconBot,
-		Mod::UserBot(),
-		[](bool value) { Mod::SetUserBot(value); });
+		Mod::UserBotEnabled(),
+		[](bool value) { Mod::SetUserBotEnabled(value); });
 	Ui::AddDividerText(
 		content,
 		rpl::single(u"Наберите .help в любом чате: спам, .calc, .percent, .convert, .pass, .remind, .rps, .8ball, .fortune, .slots и другие команды."_q));
