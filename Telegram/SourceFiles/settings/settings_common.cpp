@@ -470,7 +470,7 @@ void AddButtonIcon(
 				.now = crl::now(),
 				.position = QPoint(0, 0),
 			});
-		} else if (!Mod::RowIcons::Has(source)) {
+		} else {
 			Mod::RowIcons::PaintFallback(p, icon->widget.rect(), source);
 		}
 	}, icon->widget.lifetime());

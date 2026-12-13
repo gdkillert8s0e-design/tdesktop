@@ -208,9 +208,7 @@ bool Has(const style::icon *icon) {
 	if (!icon) {
 		return false;
 	}
-	static const auto started = crl::now();
-	return EmojiByIcon().contains(icon)
-		&& (crl::now() - started < 8000);
+	return EmojiByIcon().contains(icon);
 }
 
 std::unique_ptr<Ui::Text::CustomEmoji> MakeEmoji(
