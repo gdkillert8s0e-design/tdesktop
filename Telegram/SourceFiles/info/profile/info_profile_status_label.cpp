@@ -159,7 +159,7 @@ void StatusLabel::refresh() {
 			return MaybeHiddenPrefixed(
 				(showOnline && _colorized)
 					? Ui::Text::Colorized(result)
-					: TextWithEntities{ .text = result },
+					: result,
 				hidden);
 		} else if (auto chat = _peer->asChat()) {
 			if (!chat->amIn()) {

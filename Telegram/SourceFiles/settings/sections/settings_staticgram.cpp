@@ -185,7 +185,7 @@ void StaticGram::setupContent() {
 			icon,
 			value,
 			[key](bool v) {
-				auto k = key.toString();
+				const auto k = key;
 				if (!k.isEmpty()) {
 					k[0] = k[0].toLower();
 				}
@@ -207,7 +207,7 @@ void StaticGram::setupContent() {
 	title, \
 	icon, \
 	Mod::name(), \
-	u"" #name)
+	QString::fromUtf16(u"" #name))
 
 	Ui::AddSubsectionTitle(content, rpl::single(u"Приватность"_q));
 	MOD_TOGGLE(HideAds, u"Скрыть рекламу"_q, &st::menuIconUserHide);

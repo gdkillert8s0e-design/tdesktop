@@ -1985,7 +1985,7 @@ void FillContextMenuItems(
 			u"Копировать ID"_q,
 			[=] {
 				QGuiApplication::clipboard()->setText(
-					u"%1/%2"_q.arg(id.peer.value).arg(id.msg));
+					u"%1/%2"_q.arg(id.peer.value).arg(id.msg.bare));
 			},
 			&st::menuIconCopy);
 	}

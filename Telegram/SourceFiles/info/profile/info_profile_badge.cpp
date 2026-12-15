@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/profile/info_profile_badge.h"
 
+#include "mod/mod_settings.h"
 #include "data/stickers/data_custom_emoji.h"
 #include "data/data_changes.h"
 #include "data/data_emoji_statuses.h"
@@ -97,7 +98,7 @@ void Badge::setContent(Content content) {
 		case BadgeType::Scam:
 			if (Mod::HideScamBadge()) {
 				_view->hide();
-				return;
+				return QString();
 			}
 			return tr::lng_scam_badge(tr::now);
 		case BadgeType::Fake:

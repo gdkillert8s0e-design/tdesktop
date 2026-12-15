@@ -535,9 +535,11 @@ void BottomInfo::layoutDateText() {
 		: edited + ((_data.flags
 			& (Data::Flag::ForwardedDate | Data::Flag::FullDate))
 		? Ui::FormatDateTimeSavedFrom(_data.date)
-		: QLocale().toString(
-			_data.date.time(),
-			Mod::SecondsInTime() ? u"HH:mm:ss"_q : QLocale::ShortFormat));
+		: (Mod::SecondsInTime()
+			? QLocale().toString(_data.date.time(), u"HH:mm:ss"_q)
+			: QLocale().toString(
+				_data.date.time(),
+				QLocale::ShortFormat)));
 	const auto afterAuthor = prefix + date;
 	const auto afterAuthorWidth = st::msgDateFont->width(afterAuthor);
 	const auto authorWidth = st::msgDateFont->width(author);

@@ -342,7 +342,7 @@ bool Gif::canPlayInline() const {
 			_realParent,
 			kMaxInlineArea,
 			Mod::HdVideoSend()
-				? Media::VideoQuality{ .height = 2160 }
+				? ::Media::VideoQuality{ .height = 2160 }
 				: Core::App().settings().videoQuality()) != nullptr;
 }
 

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/profile/info_profile_actions.h"
 
+#include <optional>
 #include "mod/mod_settings.h"
 #include "api/api_blocked_peers.h"
 #include "api/api_chat_participants.h"
@@ -1684,23 +1685,23 @@ BlockPart DetailsFiller::makeInfo() {
 			});
 	};
 	if (const auto user = _peer->asUser()) {
-		if (Mod::HidePhone() && !user->isSelf()) {
-			return;
-		}
+		const auto hidePhone = Mod::HidePhone() && !user->isSelf();
 		if (user->session().supportMode()) {
 			addInfoLineGeneric(
 				user->session().supportHelper().infoLabelValue(user),
 				user->session().supportHelper().infoTextValue(user));
 		}
 
-		const auto phoneLine = addInfoOneLine(
-			tr::lng_info_mobile_label(),
-			PhoneWithSpoilerValue(user, PhoneOrHiddenValue(user)),
-			tr::lng_profile_copy_phone(tr::now),
-			st::infoProfileLabeledPadding,
-			st::popupMenuWithIcons);
-		{
-			const auto phoneLabel = phoneLine.text;
+		const auto phoneLine = hidePhone
+			? std::nullopt
+			: std::optional(addInfoOneLine(
+				tr::lng_info_mobile_label(),
+				PhoneWithSpoilerValue(user, PhoneOrHiddenValue(user)),
+				tr::lng_profile_copy_phone(tr::now),
+				st::infoProfileLabeledPadding,
+				st::popupMenuWithIcons));
+		if (phoneLine) {
+			const auto phoneLabel = phoneLine->text;
 			const auto hook = [=](Ui::FlatLabel::ContextMenuRequest request) {
 				if (request.selection.empty()) {
 					const auto callback = [=] {
