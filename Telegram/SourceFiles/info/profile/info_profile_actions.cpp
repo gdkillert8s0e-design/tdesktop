@@ -1768,13 +1768,13 @@ BlockPart DetailsFiller::makeInfo() {
 			Ui::DefaultShowFillPeerQrBoxCallback(show, user);
 			return false;
 		};
-		if (user->isSelf()) {
+		if (user->isSelf() && phoneLine) {
 			const auto phoneQr = Ui::CreateChild<Ui::IconButton>(
-				phoneLine.text->parentWidget(),
+				phoneLine->text->parentWidget(),
 				st::infoProfileLabeledButtonQr);
 			phoneQr->setAccessibleName(tr::lng_group_invite_context_qr(tr::now));
-			fitLabelToButton(phoneQr, phoneLine.text, rightSkip);
-			fitLabelToButton(phoneQr, phoneLine.subtext, rightSkip);
+			fitLabelToButton(phoneQr, phoneLine->text, rightSkip);
+			fitLabelToButton(phoneQr, phoneLine->subtext, rightSkip);
 			phoneQr->setClickedCallback(showQr);
 			UsernameValue(user, true) | rpl::on_next([=](
 					const TextWithEntities &username) {

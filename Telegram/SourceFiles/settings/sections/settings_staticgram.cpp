@@ -185,7 +185,7 @@ void StaticGram::setupContent() {
 			icon,
 			value,
 			[key](bool v) {
-				const auto k = key;
+				auto k = key;
 				if (!k.isEmpty()) {
 					k[0] = k[0].toLower();
 				}
