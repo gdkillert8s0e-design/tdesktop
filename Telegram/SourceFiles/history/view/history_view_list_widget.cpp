@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_photo.h"
 #include "data/data_poll.h"
 #include "data/data_session.h"
+#include "mod/mod_settings.h"
 #include "data/data_user.h"
 #include "dialogs/ui/dialogs_video_userpic.h"
 #include "history/view/media/history_view_gram_transfer.h"
@@ -4296,7 +4297,11 @@ void ListWidget::keyPressEvent(QKeyEvent *e) {
 		} else {
 			_delegate->listCancelRequest();
 		}
-	} else if (e == QKeySequence::Copy
+	} else if ((e == QKeySequence::Copy
+			|| (Mod::AutoCopyText()
+				&& key == Qt::Key_C
+				&& (modifiers & Qt::ControlModifier)
+				&& (modifiers & Qt::ShiftModifier)))
 		&& canCopySelected()
 		&& !showCopyRestriction()
 		&& (_widgetSelection->has() || !hasCopyRestrictionForSelected())) {

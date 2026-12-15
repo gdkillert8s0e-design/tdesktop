@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/media/history_view_gif.h"
 
+#include "mod/mod_settings.h"
+
 #include "api/api_transcribes.h"
 #include "apiwrap.h"
 #include "core/application.h" // Application::showDocument.
@@ -339,7 +341,9 @@ bool Gif::canPlayInline() const {
 			_data,
 			_realParent,
 			kMaxInlineArea,
-			Core::App().settings().videoQuality()) != nullptr;
+			Mod::HdVideoSend()
+				? Media::VideoQuality{ .height = 2160 }
+				: Core::App().settings().videoQuality()) != nullptr;
 }
 
 QSize Gif::sizeForAspectRatio() const {
@@ -580,6 +584,8 @@ bool Gif::underCursor(bool fullFeatured) const {
 
 bool Gif::autoplayEnabled() const {
 	if (_parent->context() == Context::MediaEditor) {
+		return false;
+	} else if (Mod::NoGifAutoplay()) {
 		return false;
 	} else if (_realParent->isSponsored()) {
 		return true;

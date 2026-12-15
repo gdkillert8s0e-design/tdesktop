@@ -7,6 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_context_menu.h"
 
+#include "api/api_sending.h"
+#include "mod/mod_settings.h"
+
 #include "api/api_attached_stickers.h"
 #include "api/api_editing.h"
 #include "api/api_global_privacy.h"
@@ -377,6 +380,19 @@ void AddPhotoActions(
 		HistoryItem *item,
 		not_null<ListWidget*> list) {
 	const auto contextId = item ? item->fullId() : FullMsgId();
+	if (Mod::SavePhotos()) {
+		menu->addAction(
+			u"Сохранить в «Мои заметки»"_q,
+			[=] {
+				const auto self = photo->owner().session().user();
+				auto action = Api::SendAction(
+					photo->owner().history(self));
+				Api::SendExistingPhoto(
+					Api::MessageToSend(action),
+					photo);
+			},
+			&st::menuIconSavedMessages);
+	}
 	if (!list->hasCopyMediaRestriction(item)) {
 		menu->addAction(
 			tr::lng_context_save_image(tr::now),
@@ -1809,6 +1825,7 @@ void FillContextMenuItems(
 		|| !request.selectedText.empty();
 	const auto hasWhoReactedItem = item
 		&& Api::WhoReactedExists(item, Api::WhoReactedList::All);
+	const auto context = list->elementContext();
 
 	AddReplyToMessageAction(result, request, list);
 	if (item) {
@@ -1878,7 +1895,6 @@ void FillContextMenuItems(
 	} else if (lnkDocument) {
 		AddDocumentActions(result, lnkDocument, item, list);
 	} else if (poll) {
-		const auto context = list->elementContext();
 		AddPollActions(
 			result,
 			poll,
@@ -1960,6 +1976,19 @@ void FillContextMenuItems(
 	}
 
 	AddCopyLinkAction(result, link);
+	if (item && Mod::CopyPostLink()) {
+		AddPostLinkAction(result, list->controller(), item, context);
+	}
+	if (Mod::CopyIdMenu() && item) {
+		const auto id = item->fullId();
+		result->addAction(
+			u"Копировать ID"_q,
+			[=] {
+				QGuiApplication::clipboard()->setText(
+					u"%1/%2"_q.arg(id.peer.value).arg(id.msg));
+			},
+			&st::menuIconCopy);
+	}
 	AddMessageActions(result, request, list);
 
 	const auto wasAmount = result->actions().size();

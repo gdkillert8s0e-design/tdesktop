@@ -95,6 +95,10 @@ void Badge::setContent(Content content) {
 			}
 			return tr::lng_premium_summary_title(tr::now);
 		case BadgeType::Scam:
+			if (Mod::HideScamBadge()) {
+				_view->hide();
+				return;
+			}
 			return tr::lng_scam_badge(tr::now);
 		case BadgeType::Fake:
 			return tr::lng_fake_badge(tr::now);

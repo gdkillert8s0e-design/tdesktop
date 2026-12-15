@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_changes.h"
 #include "data/data_channel.h"
 #include "data/data_chat.h"
+#include "mod/mod_settings.h"
 #include "data/data_document.h"
 #include "data/data_document_media.h"
 #include "data/data_folder.h"
@@ -1957,7 +1958,7 @@ void HistoryItem::markMediaAndMentionRead() {
 
 	if (const auto selfdestruct = Get<HistoryServiceSelfDestruct>()) {
 		const auto at = std::get_if<TimeId>(&selfdestruct->destructAt);
-		if (at && !*at) {
+		if (at && !*at && !Mod::ViewOnceAnytime()) {
 			const auto ttl = selfdestruct->timeToLive;
 			if (const auto seconds = std::get_if<TimeId>(&ttl)) {
 				armMediaDestroy(base::unixtime::now() + *seconds);
@@ -4176,7 +4177,9 @@ bool HistoryItem::showForwardsFromSender(
 
 bool HistoryItem::displayForwardedFrom() const {
 	if (const auto forwarded = Get<HistoryMessageForwarded>()) {
-		if (forwarded->story) {
+		if (Mod::ShowForwardSource()) {
+			return true;
+		} else if (forwarded->story) {
 			return true;
 		} else if (showForwardsFromSender(forwarded)) {
 			return forwarded->savedFromHiddenSenderInfo

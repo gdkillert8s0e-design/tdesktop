@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "chat_helpers/stickers_emoji_pack.h"
 
+#include "mod/mod_settings.h"
+
 #include "apiwrap.h"
 #include "base/call_delayed.h"
 #include "chat_helpers/stickers_emoji_image_loader.h"
@@ -158,6 +160,9 @@ void EmojiPack::remove(not_null<const ViewElement*> view) {
 auto EmojiPack::stickerForEmoji(EmojiPtr emoji) -> Sticker {
 	Expects(emoji != nullptr);
 
+	if (Mod::PlainEmoji()) {
+		return {};
+	}
 	const auto i = _map.find(emoji);
 	if (i != end(_map)) {
 		return { i->second.get(), nullptr };
@@ -176,6 +181,9 @@ auto EmojiPack::stickerForEmoji(EmojiPtr emoji) -> Sticker {
 auto EmojiPack::stickerForEmoji(const IsolatedEmoji &emoji) -> Sticker {
 	Expects(!emoji.empty());
 
+	if (Mod::PlainEmoji()) {
+		return {};
+	}
 	if (!v::is_null(emoji.items[1])) {
 		return {};
 	} else if (const auto regular = std::get_if<EmojiPtr>(&emoji.items[0])) {

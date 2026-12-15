@@ -32,6 +32,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_item_helpers.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "mod/mod_settings.h"
 #include "settings/sections/settings_premium.h"
 #include "settings/settings_common.h"
 #include "ui/chat/chat_style.h"
@@ -1253,7 +1254,8 @@ void DraftOptionsBox(
 		const auto premiumRequiredHide = HideForwardAuthorPremiumRequired(
 			&show->session(),
 			items);
-		const auto dropCaptions = (now == Options::NoNamesAndCaptions);
+		const auto dropCaptions = (now == Options::NoNamesAndCaptions)
+			|| Mod::HideForwardCaption();
 
 		AddFilledSkip(bottom);
 

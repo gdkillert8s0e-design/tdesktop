@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "chat_helpers/emoji_interactions.h"
 
+#include "mod/mod_settings.h"
+
 #include "apiwrap.h"
 #include "base/random.h"
 #include "chat_helpers/stickers_emoji_pack.h"
@@ -130,6 +132,9 @@ void EmojiInteractions::startAutoplay(
 	if (!item->isRegular() || !item->history()->peer->isUser()) {
 		return;
 	}
+	if (Mod::NoEmojiEffects()) {
+		return;
+	}
 	const auto &pack = _session->emojiStickersPack();
 	const auto emoticon = item->originalText().text;
 	const auto emoji = pack.chooseInteractionEmoji(emoticon);
@@ -167,6 +172,9 @@ void EmojiInteractions::startIncoming(
 		const QString &emoticon,
 		EmojiInteractionsBunch &&bunch) {
 	if (!peer->isUser() || bunch.interactions.empty()) {
+		return;
+	}
+	if (Mod::NoEmojiEffects()) {
 		return;
 	}
 	const auto item = _session->data().message(peer->id, messageId);

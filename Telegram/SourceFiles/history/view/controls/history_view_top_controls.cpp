@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_translate_bar.h"
 #include "history/view/history_view_translate_tracker.h"
 #include "history/history.h"
+#include "mod/mod_settings.h"
 #include "history/history_item.h"
 #include "info/profile/info_profile_values.h"
 #include "lang/lang_keys.h"
@@ -665,6 +666,9 @@ void TopControls::requestSponsoredMessageBar() {
 		}
 	};
 	const auto history = _history;
+	if (Mod::HideAds()) {
+		return;
+	}
 	_history->session().sponsoredMessages().request(
 		_history,
 		crl::guard(_wrap.get(), [=] {

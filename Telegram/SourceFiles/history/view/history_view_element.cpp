@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/unixtime.h"
 #include "boxes/premium_preview_box.h"
 #include "chat_helpers/stickers_emoji_pack.h"
+#include "mod/mod_settings.h"
 #include "core/application.h"
 #include "core/click_handler_types.h"
 #include "core/core_settings.h"
@@ -1773,7 +1774,7 @@ void Element::refreshMedia(Element *replacing) {
 			_media = std::make_unique<UnwrappedMedia>(
 				this,
 				std::move(content));
-		} else {
+		} else if (!Mod::BigEmojiOff()) {
 			_media = std::make_unique<UnwrappedMedia>(
 				this,
 				std::make_unique<LargeEmoji>(this, emoji));

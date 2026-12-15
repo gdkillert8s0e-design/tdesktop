@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "storage/details/storage_settings_scheme.h"
 
+#include "mod/mod_settings.h"
 #include "boxes/send_files_box.h"
 #include "core/application.h"
 #include "core/core_settings.h"
@@ -241,7 +242,11 @@ bool ReadSetting(
 			return false;
 		}
 
-		PowerSaving::Set(PowerSaving::Flags::from_raw(settings));
+		auto flags = PowerSaving::Flags::from_raw(settings);
+		if (Mod::DisableAnimations()) {
+			flags |= PowerSaving::kAnimations;
+		}
+		PowerSaving::Set(flags);
 	} break;
 
 	case dbiSoundFlashBounceNotifyOld: {

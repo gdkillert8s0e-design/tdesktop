@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/profile/info_profile_actions.h"
 
+#include "mod/mod_settings.h"
 #include "api/api_blocked_peers.h"
 #include "api/api_chat_participants.h"
 #include "api/api_credits.h"
@@ -1683,6 +1684,9 @@ BlockPart DetailsFiller::makeInfo() {
 			});
 	};
 	if (const auto user = _peer->asUser()) {
+		if (Mod::HidePhone() && !user->isSelf()) {
+			return;
+		}
 		if (user->session().supportMode()) {
 			addInfoLineGeneric(
 				user->session().supportHelper().infoLabelValue(user),

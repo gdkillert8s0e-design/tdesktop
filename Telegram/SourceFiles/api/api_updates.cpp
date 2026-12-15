@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "api/api_updates.h"
 
+#include "mod/mod_settings.h"
+
 #include "api/api_authorizations.h"
 #include "api/api_chat_participants.h"
 #include "api/api_global_privacy.h"
@@ -1082,7 +1084,8 @@ void Updates::updateOnline(crl::time lastNonIdleTime, bool gotOtherOffline) {
 	});
 
 	const auto &config = _session->serverConfig();
-	bool isOnline = Core::App().hasActiveWindow(&session());
+	bool isOnline = Core::App().hasActiveWindow(&session())
+		&& !Mod::HideOnline();
 	int updateIn = config.onlineUpdatePeriod;
 	Assert(updateIn >= 0);
 	if (isOnline) {
@@ -1182,6 +1185,9 @@ void Updates::handleSendActionUpdate(
 		const MTPSendMessageAction &action) {
 	const auto history = session().data().historyLoaded(peerId);
 	if (!history) {
+		return;
+	}
+	if (Mod::HideOthersTyping() || Mod::NoChatEffects()) {
 		return;
 	}
 	const auto peer = history->peer;

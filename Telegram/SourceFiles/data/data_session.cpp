@@ -3400,7 +3400,7 @@ void Session::processMessagesDeleted(
 		}
 	}
 	if (!toDestroy.empty()) {
-		if (Mod::AntiDelete()) {
+		if (Mod::AntiDelete() || Mod::KeepDeletedInChat()) {
 			for (const auto &item : toDestroy) {
 				item->setModDeleted(true);
 			}
@@ -3430,7 +3430,7 @@ void Session::processNonChannelMessagesDeleted(const QVector<MTPint> &data) {
 		}
 	}
 	if (!toDestroy.empty()) {
-		if (Mod::AntiDelete()) {
+		if (Mod::AntiDelete() || Mod::KeepDeletedInChat()) {
 			for (const auto &item : toDestroy) {
 				item->setModDeleted(true);
 			}

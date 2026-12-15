@@ -40,6 +40,31 @@ struct Settings {
 	int selfDestruct = 0;
 	QString deleteIconColor = u"#8a8f99"_q;
 	QString editIconColor = u"#8a8f99"_q;
+	bool hideAds = false;
+	bool hideOnline = false;
+	bool hideOthersTyping = false;
+	bool noEmojiEffects = false;
+	bool noGifAutoplay = false;
+	bool plainEmoji = false;
+	bool disableAnimations = false;
+	bool secondsInTime = false;
+	bool copyIdMenu = false;
+	bool hideOthersOnline = false;
+	bool hidePhone = false;
+	bool hideLastSeen = false;
+	bool copyPostLink = false;
+	bool savePhotos = false;
+	bool viewOnceAnytime = false;
+	bool keepDeletedInChat = false;
+	bool showForwardSource = false;
+	bool hideForwardCaption = false;
+	bool autoCopyText = false;
+	bool hideScamBadge = false;
+	bool unlimitFolders = false;
+	bool showAllReactions = false;
+	bool noChatEffects = false;
+	bool bigEmojiOff = false;
+	bool hdVideoSend = false;
 };
 
 inline QString SettingsFilePath() {
@@ -69,6 +94,34 @@ inline Settings &Current() {
 			if (!editColor.isEmpty()) {
 				result.editIconColor = editColor;
 			}
+			const auto readBool = [&](const QString &key) {
+				return json.value(key).toBool();
+			};
+			result.hideAds = readBool(u"hideAds"_q);
+			result.hideOnline = readBool(u"hideOnline"_q);
+			result.hideOthersTyping = readBool(u"hideOthersTyping"_q);
+			result.noEmojiEffects = readBool(u"noEmojiEffects"_q);
+			result.noGifAutoplay = readBool(u"noGifAutoplay"_q);
+			result.plainEmoji = readBool(u"plainEmoji"_q);
+			result.disableAnimations = readBool(u"disableAnimations"_q);
+			result.secondsInTime = readBool(u"secondsInTime"_q);
+			result.copyIdMenu = readBool(u"copyIdMenu"_q);
+			result.hideOthersOnline = readBool(u"hideOthersOnline"_q);
+			result.hidePhone = readBool(u"hidePhone"_q);
+			result.hideLastSeen = readBool(u"hideLastSeen"_q);
+			result.copyPostLink = readBool(u"copyPostLink"_q);
+			result.savePhotos = readBool(u"savePhotos"_q);
+			result.viewOnceAnytime = readBool(u"viewOnceAnytime"_q);
+			result.keepDeletedInChat = readBool(u"keepDeletedInChat"_q);
+			result.showForwardSource = readBool(u"showForwardSource"_q);
+			result.hideForwardCaption = readBool(u"hideForwardCaption"_q);
+			result.autoCopyText = readBool(u"autoCopyText"_q);
+			result.hideScamBadge = readBool(u"hideScamBadge"_q);
+			result.unlimitFolders = readBool(u"unlimitFolders"_q);
+			result.showAllReactions = readBool(u"showAllReactions"_q);
+			result.noChatEffects = readBool(u"noChatEffects"_q);
+			result.bigEmojiOff = readBool(u"bigEmojiOff"_q);
+			result.hdVideoSend = readBool(u"hdVideoSend"_q);
 		}
 		return result;
 	}();
@@ -87,6 +140,31 @@ inline void Save() {
 	json.insert(u"selfDestruct"_q, settings.selfDestruct);
 	json.insert(u"deleteIconColor"_q, settings.deleteIconColor);
 	json.insert(u"editIconColor"_q, settings.editIconColor);
+	json.insert(u"hideAds"_q, settings.hideAds);
+	json.insert(u"hideOnline"_q, settings.hideOnline);
+	json.insert(u"hideOthersTyping"_q, settings.hideOthersTyping);
+	json.insert(u"noEmojiEffects"_q, settings.noEmojiEffects);
+	json.insert(u"noGifAutoplay"_q, settings.noGifAutoplay);
+	json.insert(u"plainEmoji"_q, settings.plainEmoji);
+	json.insert(u"disableAnimations"_q, settings.disableAnimations);
+	json.insert(u"secondsInTime"_q, settings.secondsInTime);
+	json.insert(u"copyIdMenu"_q, settings.copyIdMenu);
+	json.insert(u"hideOthersOnline"_q, settings.hideOthersOnline);
+	json.insert(u"hidePhone"_q, settings.hidePhone);
+	json.insert(u"hideLastSeen"_q, settings.hideLastSeen);
+	json.insert(u"copyPostLink"_q, settings.copyPostLink);
+	json.insert(u"savePhotos"_q, settings.savePhotos);
+	json.insert(u"viewOnceAnytime"_q, settings.viewOnceAnytime);
+	json.insert(u"keepDeletedInChat"_q, settings.keepDeletedInChat);
+	json.insert(u"showForwardSource"_q, settings.showForwardSource);
+	json.insert(u"hideForwardCaption"_q, settings.hideForwardCaption);
+	json.insert(u"autoCopyText"_q, settings.autoCopyText);
+	json.insert(u"hideScamBadge"_q, settings.hideScamBadge);
+	json.insert(u"unlimitFolders"_q, settings.unlimitFolders);
+	json.insert(u"showAllReactions"_q, settings.showAllReactions);
+	json.insert(u"noChatEffects"_q, settings.noChatEffects);
+	json.insert(u"bigEmojiOff"_q, settings.bigEmojiOff);
+	json.insert(u"hdVideoSend"_q, settings.hdVideoSend);
 	QDir().mkpath(cWorkingDir() + u"tdata"_q);
 	auto file = QFile(SettingsFilePath());
 	if (file.open(QIODevice::WriteOnly)) {
@@ -122,6 +200,106 @@ inline int SelfDestruct() {
 	return Current().selfDestruct;
 }
 
+inline bool HideAds() {
+	return Current().hideAds;
+}
+
+inline bool HideOnline() {
+	return Current().hideOnline;
+}
+
+inline bool HideOthersTyping() {
+	return Current().hideOthersTyping;
+}
+
+inline bool NoEmojiEffects() {
+	return Current().noEmojiEffects;
+}
+
+inline bool NoGifAutoplay() {
+	return Current().noGifAutoplay;
+}
+
+inline bool PlainEmoji() {
+	return Current().plainEmoji;
+}
+
+inline bool DisableAnimations() {
+	return Current().disableAnimations;
+}
+
+inline bool SecondsInTime() {
+	return Current().secondsInTime;
+}
+
+inline bool CopyIdMenu() {
+	return Current().copyIdMenu;
+}
+
+inline bool HideOthersOnline() {
+	return Current().hideOthersOnline;
+}
+
+inline bool HidePhone() {
+	return Current().hidePhone;
+}
+
+inline bool HideLastSeen() {
+	return Current().hideLastSeen;
+}
+
+inline bool CopyPostLink() {
+	return Current().copyPostLink;
+}
+
+inline bool SavePhotos() {
+	return Current().savePhotos;
+}
+
+inline bool ViewOnceAnytime() {
+	return Current().viewOnceAnytime;
+}
+
+inline bool KeepDeletedInChat() {
+	return Current().keepDeletedInChat;
+}
+
+inline bool ShowForwardSource() {
+	return Current().showForwardSource;
+}
+
+inline bool HideForwardCaption() {
+	return Current().hideForwardCaption;
+}
+
+inline bool AutoCopyText() {
+	return Current().autoCopyText;
+}
+
+inline bool HideScamBadge() {
+	return Current().hideScamBadge;
+}
+
+inline bool UnlimitFolders() {
+	return Current().unlimitFolders;
+}
+
+inline bool ShowAllReactions() {
+	return Current().showAllReactions;
+}
+
+inline bool NoChatEffects() {
+	return Current().noChatEffects;
+}
+
+inline bool BigEmojiOff() {
+	return Current().bigEmojiOff;
+}
+
+inline bool HdVideoSend() {
+	return Current().hdVideoSend;
+}
+
 inline void SetSilentSend(bool value) {
 	Current().silentSend = value;
 	Save();
@@ -155,6 +333,39 @@ inline void SetAntiDelete(bool value) {
 inline void SetAntiEdit(bool value) {
 	Current().antiEdit = value;
 	Save();
+}
+
+inline void SetBool(QStringView key, bool value) {
+	auto apply = [&](auto &&member) {
+		member = value;
+		Save();
+	};
+	const auto k = key.toString();
+	if (k == u"hideAds") apply(Current().hideAds);
+	else if (k == u"hideOnline") apply(Current().hideOnline);
+	else if (k == u"hideOthersTyping") apply(Current().hideOthersTyping);
+	else if (k == u"noEmojiEffects") apply(Current().noEmojiEffects);
+	else if (k == u"noGifAutoplay") apply(Current().noGifAutoplay);
+	else if (k == u"plainEmoji") apply(Current().plainEmoji);
+	else if (k == u"disableAnimations") apply(Current().disableAnimations);
+	else if (k == u"secondsInTime") apply(Current().secondsInTime);
+	else if (k == u"copyIdMenu") apply(Current().copyIdMenu);
+	else if (k == u"hideOthersOnline") apply(Current().hideOthersOnline);
+	else if (k == u"hidePhone") apply(Current().hidePhone);
+	else if (k == u"hideLastSeen") apply(Current().hideLastSeen);
+	else if (k == u"copyPostLink") apply(Current().copyPostLink);
+	else if (k == u"savePhotos") apply(Current().savePhotos);
+	else if (k == u"viewOnceAnytime") apply(Current().viewOnceAnytime);
+	else if (k == u"keepDeletedInChat") apply(Current().keepDeletedInChat);
+	else if (k == u"showForwardSource") apply(Current().showForwardSource);
+	else if (k == u"hideForwardCaption") apply(Current().hideForwardCaption);
+	else if (k == u"autoCopyText") apply(Current().autoCopyText);
+	else if (k == u"hideScamBadge") apply(Current().hideScamBadge);
+	else if (k == u"unlimitFolders") apply(Current().unlimitFolders);
+	else if (k == u"showAllReactions") apply(Current().showAllReactions);
+	else if (k == u"noChatEffects") apply(Current().noChatEffects);
+	else if (k == u"bigEmojiOff") apply(Current().bigEmojiOff);
+	else if (k == u"hdVideoSend") apply(Current().hdVideoSend);
 }
 
 inline QColor DeleteIconColor() {

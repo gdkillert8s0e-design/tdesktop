@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "mod/mod_settings.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/labels.h"
 #include "ui/basic_click_handlers.h"
@@ -138,10 +139,17 @@ void StatusLabel::refresh() {
 		using namespace Ui::Text;
 		auto currentTime = base::unixtime::now();
 		if (auto user = _peer->asUser()) {
-			const auto result = Data::OnlineTextFull(user, currentTime);
-			const auto showOnline = Data::OnlineTextActive(
-				user,
-				currentTime);
+			const auto result = Mod::HideLastSeen()
+				? TextWithEntities{
+					.text = tr::lng_status_recently(tr::now)
+				}
+				: TextWithEntities{
+					.text = Data::OnlineTextFull(user, currentTime)
+				};
+			const auto showOnline = !Mod::HideLastSeen()
+				&& Data::OnlineTextActive(
+					user,
+					currentTime);
 			const auto updateIn = Data::OnlineChangeTimeout(
 				user,
 				currentTime);

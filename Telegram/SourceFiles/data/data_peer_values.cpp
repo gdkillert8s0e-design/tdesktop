@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_peer_values.h"
 
+#include "mod/mod_settings.h"
 #include "base/unixtime.h"
 #include "data/data_changes.h"
 #include "data/data_channel.h"
@@ -71,6 +72,9 @@ std::optional<QString> OnlineTextSpecial(not_null<UserData*> user) {
 }
 
 std::optional<QString> OnlineTextCommon(LastseenStatus status, TimeId now) {
+	if (Mod::HideOthersOnline()) {
+		return tr::lng_status_offline(tr::now);
+	}
 	if (status.isOnline(now)) {
 		return tr::lng_status_online(tr::now);
 	} else if (status.isLongAgo()) {

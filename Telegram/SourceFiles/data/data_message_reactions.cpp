@@ -40,6 +40,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/image/image_location_factory.h"
 #include "ui/animated_icon.h"
 
+#include "mod/mod_settings.h"
+
 #include "styles/style_chat.h"
 
 namespace Data {
@@ -202,7 +204,8 @@ PossibleItemReactionsRef LookupPossibleReactions(
 	const auto &all = item->reactions();
 	const auto &allowed = PeerAllowedReactions(peer);
 	const auto limit = UniqueReactionsLimit(peer);
-	const auto premiumPossible = session->premiumPossible();
+	const auto premiumPossible = session->premiumPossible()
+		|| Mod::ShowAllReactions();
 	const auto limited = (all.size() >= limit) && [&] {
 		const auto my = item->chosenReactions();
 		if (my.empty()) {
@@ -329,7 +332,8 @@ PossibleItemReactionsRef LookupPossibleReactions(
 	const auto &full = reactions->list(Reactions::Type::Active);
 	const auto &top = reactions->list(Reactions::Type::Top);
 	const auto &recent = reactions->list(Reactions::Type::Recent);
-	const auto premiumPossible = session->premiumPossible();
+	const auto premiumPossible = session->premiumPossible()
+		|| Mod::ShowAllReactions();
 	auto added = base::flat_set<ReactionId>();
 	result.recent.reserve(full.size());
 	for (const auto &reaction : ranges::views::concat(top, recent, full)) {

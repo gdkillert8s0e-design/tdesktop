@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mod/mod_settings.h"
 #include "settings/settings_common.h"
 #include "settings/settings_common_session.h"
+#include "ui/power_saving.h"
 #include "ui/rp_widget.h"
 #include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
@@ -168,6 +169,141 @@ void StaticGram::setupContent() {
 	colors->setClickedCallback([=] {
 		Mod::ShowIconColorsBox(controller);
 	});
+
+	Ui::AddSkip(content);
+	Ui::AddSubsectionTitle(content, rpl::single(u"Возможности"_q));
+
+	const auto toggle = [](
+			not_null<Ui::VerticalLayout*> container,
+			QString title,
+			const style::icon *icon,
+			bool value,
+			QString key) {
+		AddToggleRow(
+			container,
+			rpl::single(title),
+			icon,
+			value,
+			[key](bool v) {
+				auto k = key.toString();
+				if (!k.isEmpty()) {
+					k[0] = k[0].toLower();
+				}
+				Mod::SetBool(k, v);
+				if (k == u"disableAnimations"_q) {
+					auto flags = PowerSaving::Current();
+					if (v) {
+						flags |= PowerSaving::kAnimations;
+					} else {
+						flags &= ~PowerSaving::Flags(
+							PowerSaving::kAnimations);
+					}
+					PowerSaving::Set(flags);
+				}
+			});
+	};
+#define MOD_TOGGLE(name, title, icon) toggle( \
+	content, \
+	title, \
+	icon, \
+	Mod::name(), \
+	u"" #name)
+
+	Ui::AddSubsectionTitle(content, rpl::single(u"Приватность"_q));
+	MOD_TOGGLE(HideAds, u"Скрыть рекламу"_q, &st::menuIconUserHide);
+	MOD_TOGGLE(HideOnline, u"Всегда офлайн"_q, &st::menuIconStealthLocked);
+	MOD_TOGGLE(
+		HideOthersTyping,
+		u"Скрывать «печатает…» других"_q,
+		&st::menuIconMuteFor);
+	MOD_TOGGLE(
+		HideOthersOnline,
+		u"Скрывать «в сети» других"_q,
+		&st::menuIconGroupsHide);
+	MOD_TOGGLE(HidePhone, u"Скрывать телефон в профилях"_q, &st::menuIconInfo);
+	MOD_TOGGLE(
+		HideLastSeen,
+		u"Скрывать «был(а) недавно»"_q,
+		&st::menuIconMute);
+	MOD_TOGGLE(
+		HideScamBadge,
+		u"Скрывать значок «мошенник»"_q,
+		&st::menuIconAntispam);
+
+	Ui::AddSkip(content);
+	Ui::AddSubsectionTitle(content, rpl::single(u"Внешний вид"_q));
+	MOD_TOGGLE(
+		NoEmojiEffects,
+		u"Без эмодзи-эффектов"_q,
+		&st::menuIconEmoji);
+	MOD_TOGGLE(
+		NoGifAutoplay,
+		u"Не проигрывать GIF автоматически"_q,
+		&st::menuIconVideoChat);
+	MOD_TOGGLE(
+		PlainEmoji,
+		u"Большие эмодзи как обычные"_q,
+		&st::menuIconEmojiObjects);
+	MOD_TOGGLE(
+		DisableAnimations,
+		u"Отключить анимации интерфейса"_q,
+		&st::menuIconPowerUsage);
+	MOD_TOGGLE(
+		SecondsInTime,
+		u"Время с секундами"_q,
+		&st::menuIconTimer);
+	MOD_TOGGLE(BigEmojiOff, u"Не увеличивать эмодзи"_q, &st::menuIconEmoji);
+	MOD_TOGGLE(
+		NoChatEffects,
+		u"Без фоновых эффектов чата"_q,
+		&st::menuIconSpoiler);
+
+	Ui::AddSkip(content);
+	Ui::AddSubsectionTitle(content, rpl::single(u"Сообщения"_q));
+	MOD_TOGGLE(CopyIdMenu, u"«Копировать ID» в меню"_q, &st::menuIconCopy);
+	MOD_TOGGLE(
+		CopyPostLink,
+		u"«Копировать ссылку на пост»"_q,
+		&st::menuIconLink);
+	MOD_TOGGLE(
+		SavePhotos,
+		u"«Сохранить в мои заметки» у фото"_q,
+		&st::menuIconSavedMessages);
+	MOD_TOGGLE(
+		AutoCopyText,
+		u"Копировать выделенный текст по Ctrl+Shift+C"_q,
+		&st::menuIconCopy);
+	MOD_TOGGLE(
+		HideForwardCaption,
+		u"Скрывать подпись у пересылок"_q,
+		&st::menuIconCaptionHide);
+	MOD_TOGGLE(
+		ShowForwardSource,
+		u"Показывать источник пересылки"_q,
+		&st::menuIconForward);
+	MOD_TOGGLE(
+		HdVideoSend,
+		u"Отправлять видео в HD"_q,
+		&st::menuIconQualityHigh);
+
+	Ui::AddSkip(content);
+	Ui::AddSubsectionTitle(content, rpl::single(u"Прочее"_q));
+	MOD_TOGGLE(
+		ViewOnceAnytime,
+		u"Просматривать фото/видео «один раз» бесконечно"_q,
+		&st::menuIconPhoto);
+	MOD_TOGGLE(
+		KeepDeletedInChat,
+		u"Анти-удаление: оставлять в чате"_q,
+		&st::menuIconDelete);
+	MOD_TOGGLE(
+		UnlimitFolders,
+		u"Без лимита папок"_q,
+		&st::menuIconAddToFolder);
+	MOD_TOGGLE(
+		ShowAllReactions,
+		u"Все реакции доступны"_q,
+		&st::menuIconReactions);
 
 	Ui::AddSkip(content);
 	Ui::AddDividerText(
