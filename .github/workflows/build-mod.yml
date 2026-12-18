@@ -1,0 +1,53 @@
+name: Build mod (v7.3.5 + sender device + StaticGram icons)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout Telegram Desktop v7.3.5
+        uses: actions/checkout@v4
+        with:
+          repository: 'telegramdesktop/tdesktop'
+          ref: 'v7.3.5'
+          submodules: recursive
+
+      - name: Get mod patches from this repo
+        uses: actions/checkout@v4
+        with:
+          path: mod-src
+          sparse-checkout: patches
+
+      - name: Apply mod patches
+        shell: bash
+        run: |
+          set -e
+          for p in mod-src/patches/*.patch; do
+            echo "Applying $p"
+            git apply --binary "$p"
+          done
+          echo "All mod patches applied"
+
+      - name: Setup Ninja and CMake
+        uses: ashley-tauro/setup-ninja@v1.0.0
+
+      - name: Prepare build environment
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          mkdir build && cd build
+          cmake -G Ninja -DCMAKE_BUILD_TYPE=Release ..
+
+      - name: Compile Telegram.exe
+        shell: cmd
+        run: |
+          cd build
+          ninja Telegram
+
+      - name: Upload Windows Telegram.exe Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Telegram-Desktop-v7.3.5-mod.exe
+          path: build/bin/Telegram.exe
