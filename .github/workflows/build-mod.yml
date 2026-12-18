@@ -30,8 +30,11 @@ jobs:
           done
           echo "All mod patches applied"
 
-      - name: Setup Ninja and CMake
-        uses: ashley-tauro/setup-ninja@v1.0.0
+      - name: Setup Ninja
+        shell: bash
+        run: |
+          python -m pip install --upgrade ninja
+          ninja --version
 
       - name: Prepare build environment
         shell: cmd
