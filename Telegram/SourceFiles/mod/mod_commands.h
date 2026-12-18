@@ -255,7 +255,7 @@ inline bool IsPendingCommand(const QString &cmd) {
 		u"mute"_q, u"unmute"_q, u"del"_q, u"d"_q, u"antidel"_q, u"antidelete"_q,
 		u"antiedit"_q, u"watch"_q, 		u"duel"_q, u"poll"_q, u"reaction"_q, u"react"_q,
 		u"countdown"_q, u"cd"_q, u"clean"_q, u"randomuser"_q,
-		u"quote"_q, u"q"_q, u"cspam"_q, u"dspam"_q, u"info"_q, u"admin"_q,
+		u"quote"_q, u"q"_q, u"info"_q, u"admin"_q,
 		u"stats"_q, u"ii"_q,
 	};
 	return pending.contains(cmd);
@@ -544,6 +544,66 @@ inline std::optional<QString> RunGame(const QString &cmd, const QString &rest) {
 	return std::nullopt;
 }
 
+// ---- Spam commands. They send messages, so Run() only parses them and
+// the chat widget does the actual sending (see PlanSpam).
+
+struct SpamPlan {
+	QString text;   // text of one message
+	int count = 0;  // how many messages to send
+	int delayMs = 0;
+	bool numbered = false; // .dspam adds " (i/count)"
+};
+
+// .cspam текст        -> 20 messages, 0.1 s apart (as in the old bot)
+// .dspam задержка кол-во текст -> up to 50 messages, delay up to 10 s
+inline std::optional<SpamPlan> PlanSpam(const QString &text) {
+	QString cmd;
+	QString rest;
+	if (!SplitCommand(text, &cmd, &rest)) {
+		return std::nullopt;
+	}
+	if (cmd == u"cspam"_q) {
+		if (rest.isEmpty()) {
+			return std::nullopt;
+		}
+		return SpamPlan{ rest, 20, 100, false };
+	}
+	if (cmd == u"dspam"_q) {
+		const auto args = rest.split(u' ', Qt::SkipEmptyParts);
+		if (args.size() < 3) {
+			return std::nullopt;
+		}
+		bool okDelay = false;
+		bool okCount = false;
+		const auto delay = std::min(
+			QString(args[0]).replace(u',', u'.').toDouble(&okDelay),
+			10.0);
+		const auto count = args[1].toInt(&okCount);
+		if (!okDelay || !okCount || delay < 0 || count < 1) {
+			return std::nullopt;
+		}
+		// Text is everything after the first two arguments.
+		const auto body = rest.section(u' ', 2).trimmed();
+		if (body.isEmpty()) {
+			return std::nullopt;
+		}
+		return SpamPlan{
+			body,
+			std::min(count, 50),
+			int(delay * 1000),
+			true,
+		};
+	}
+	return std::nullopt;
+}
+
+inline QString SpamText(const SpamPlan &plan, int index) {
+	return plan.numbered
+		? plan.text + u" ("_q + QString::number(index + 1) + u"/"_q
+			+ QString::number(plan.count) + u")"_q
+		: plan.text;
+}
+
 inline QString Help() {
 	return Header(u"✨"_q, u"Команды мода"_q)
 		+ u"\n"_q
@@ -579,6 +639,10 @@ inline QString Help() {
 }
 
 } // namespace details
+
+using details::PlanSpam;
+using details::SpamPlan;
+using details::SpamText;
 
 // Returns the text to show locally for a known command,
 // or nullopt if the message is an ordinary message and must be sent.
@@ -670,6 +734,14 @@ inline QString Help() {
 			return Usage(u".sw текст — переключает раскладку RU/EN"_q);
 		}
 		return Header(u"⌨️"_q, u"Раскладка"_q) + SwitchLayout(rest);
+	} else if (cmd == u"cspam"_q) {
+		return Usage(u".cspam текст — 20 сообщений подряд"_q);
+	} else if (cmd == u"dspam"_q) {
+		return Usage(u".dspam задержка_сек количество текст — например .dspam 1 5 привет"_q);
+	} else if (cmd == u"bom"_q) {
+		return Header(u"🚫"_q, u"Команда не добавлена"_q)
+			+ u"Отслеживание того, когда конкретный человек был в сети, "_q
+			+ u"без его ведома не делается."_q;
 	} else if (const auto game = RunGame(cmd, rest)) {
 		return game;
 	} else if (IsPendingCommand(cmd)) {

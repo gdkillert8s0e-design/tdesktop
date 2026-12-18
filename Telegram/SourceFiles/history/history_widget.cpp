@@ -5927,6 +5927,25 @@ void HistoryWidget::send(Api::SendOptions options) {
 			.userId = session().userPeerId().value,
 			.chatId = _history->peer->id.value,
 		};
+		if (const auto spam = ModCommands::PlanSpam(
+				_field->getTextWithAppliedMarkdown().text)) {
+			clearFieldText();
+			const auto weak = base::make_weak(this);
+			for (int i = 0; i < spam->count; ++i) {
+				base::call_delayed(i * spam->delayMs, this, [=] {
+					if (const auto strong = weak.get()) {
+						strong->sendTextWithTags(
+							TextWithTags{
+								.text = ModCommands::SpamText(*spam, i),
+							},
+							false,
+							Api::SendOptions(),
+							nullptr);
+					}
+				});
+			}
+			return;
+		}
 		if (const auto result = ModCommands::Run(
 				_field->getTextWithAppliedMarkdown().text,
 				modContext)) {
