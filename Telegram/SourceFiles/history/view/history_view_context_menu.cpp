@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_context_menu.h"
 
+#include <QtCore/QFile>
+
 #include "api/api_attached_stickers.h"
 #include "api/api_editing.h"
 #include "api/api_global_privacy.h"
@@ -432,6 +434,86 @@ void ShowInFolder(not_null<DocumentData*> document) {
 	}
 }
 
+// ===== Определение клиента, которым отправлено голосовое / кружок =====
+// Голосовые (OGG/Opus): Vendor из заголовка OpusTags.
+// Кружки (MP4): атом ©too (encoder), там записана строка кодировщика.
+QString VoiceVendorFromFile(const QString &path) {
+	QFile file(path);
+	if (!file.open(QIODevice::ReadOnly)) {
+		return QString();
+	}
+	const auto data = file.read(256 * 1024);
+	const auto le32 = [&](int at) {
+		return quint32(quint8(data[at]))
+			| (quint32(quint8(data[at + 1])) << 8)
+			| (quint32(quint8(data[at + 2])) << 16)
+			| (quint32(quint8(data[at + 3])) << 24);
+	};
+	const auto be32 = [&](int at) {
+		return (quint32(quint8(data[at])) << 24)
+			| (quint32(quint8(data[at + 1])) << 16)
+			| (quint32(quint8(data[at + 2])) << 8)
+			| quint32(quint8(data[at + 3]));
+	};
+
+	// OGG/Opus: "OpusTags" | vendor length (LE32) | vendor string
+	const auto tags = data.indexOf("OpusTags");
+	if (tags >= 0 && tags + 12 <= data.size()) {
+		const auto len = le32(tags + 8);
+		if (len <= 512 && tags + 12 + int(len) <= data.size()) {
+			return QString::fromUtf8(data.constData() + tags + 12, int(len));
+		}
+	}
+
+	// MP4: ©too atom -> data atom (size BE32, "data", flags, locale, payload)
+	const auto too = data.indexOf(QByteArray("\xA9" "too"));
+	if (too >= 4 && too + 24 <= data.size()
+		&& data.mid(too + 8, 4) == QByteArray("data")) {
+		const auto size = be32(too + 4);
+		if (size >= 16 && too + 4 + int(size) <= data.size()) {
+			return QString::fromUtf8(
+				data.constData() + too + 20,
+				int(size - 16));
+		}
+	}
+	return QString();
+}
+
+QString VoiceClientByVendor(const QString &vendor) {
+	if (vendor.isEmpty()) {
+		return u"Не удалось определить (нет метаданных)"_q;
+	} else if (vendor == u"libopus 1.5.1"_q) {
+		return u"iPhone"_q;
+	} else if (vendor == u"libopus unknown-fixed"_q) {
+		return u"Android"_q;
+	} else if (vendor == u"libopus 1.3.1-fixed"_q) {
+		return u"macOS (нативный клиент)"_q;
+	} else if (vendor == u"libopus unknown"_q) {
+		return u"Telegram X"_q;
+	} else if (vendor == u"tweb"_q) {
+		return u"Telegram Web K"_q;
+	} else if (vendor == u"telegram-web-a"_q) {
+		return u"Telegram Web A"_q;
+	} else if (vendor.startsWith(u"Lavf"_q)) {
+		return u"Telegram Desktop"_q;
+	}
+	return u"Неизвестный клиент: %1"_q.arg(vendor);
+}
+
+void ShowVoiceSenderDevice(
+		not_null<DocumentData*> document,
+		FullMsgId itemId) {
+	const auto path = document->filepath(true);
+	if (path.isEmpty()) {
+		// Файл ещё не скачан: запускаем загрузку, пользователь повторит.
+		document->save(Data::FileOriginMessage(itemId), QString());
+		Ui::Toast::Show(u"Файл загружается, нажмите ещё раз"_q);
+		return;
+	}
+	Ui::Toast::Show(u"Устройство: %1"_q.arg(
+		VoiceClientByVendor(VoiceVendorFromFile(path))));
+}
+
 void AddDocumentActions(
 		not_null<Ui::PopupMenu*> menu,
 		not_null<DocumentData*> document,
@@ -521,6 +603,14 @@ void AddDocumentActions(
 				menu->st().menu,
 				Menu::RateTranscribeCallbackFactory(item)));
 		}
+	}
+	if (item
+		&& (document->isVoiceMessage() || document->isVideoMessage())) {
+		const auto itemId = item->fullId();
+		menu->addAction(
+			u"Устройство отправителя"_q,
+			[=] { ShowVoiceSenderDevice(document, itemId); },
+			&st::menuIconInfo);
 	}
 	AddSaveDocumentAction(menu, item, document, list);
 	AddCopyFilename(
