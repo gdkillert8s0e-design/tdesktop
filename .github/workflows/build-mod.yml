@@ -4,30 +4,49 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-windows-exe:
-    runs-on: windows-2022
+  windows:
+    name: Windows x64 (mod)
+    runs-on: windows-latest
+    timeout-minutes: 360
+
+    env:
+      SDK: "10.0.26100.0"
+      TG_API_ID: ${{ secrets.TG_API_ID || '611335' }}
+      TG_API_HASH: ${{ secrets.TG_API_HASH || 'd524b414d21f4d37f08684c1df41ac9c' }}
+
+    defaults:
+      run:
+        shell: cmd
+
     steps:
-      - name: Checkout Telegram Desktop v7.3.5
+      - name: Prepare directories.
+        run: |
+          mkdir %userprofile%\TBuild\Libraries
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+
+      - name: Clone Telegram Desktop v7.3.5.
         uses: actions/checkout@v4
         with:
-          repository: 'telegramdesktop/tdesktop'
-          ref: 'v7.3.5'
+          repository: telegramdesktop/tdesktop
+          ref: v7.3.5
           submodules: recursive
+          path: tdesktop
 
-      - name: Get mod patches from this repo
+      - name: Get mod patches from this repo.
         uses: actions/checkout@v4
         with:
-          path: mod-src
           sparse-checkout: patches
+          path: mod-src
 
-      - name: Apply mod patches
+      - name: Apply mod patches.
         shell: bash
         run: |
+          cd tdesktop
           git config core.autocrlf false
           git reset -q --hard HEAD
-          for p in mod-src/patches/*.patch; do
+          for p in ../mod-src/patches/*.patch; do
             sed -i 's/\r$//' "$p"
-            echo "Checking $p"
             if ! out=$(git apply --binary --check -v "$p" 2>&1); then
               echo "::error::Patch $p does not apply: $(echo "$out" | tr '\n' ' ' | head -c 900)"
               exit 1
@@ -35,29 +54,45 @@ jobs:
             git apply --binary "$p"
             echo "Applied $p"
           done
-          echo "All mod patches applied"
 
-      - name: Setup Ninja
+      - name: First set up.
         shell: bash
         run: |
-          python -m pip install --upgrade ninja
-          ninja --version
+          sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake || true
+          echo "CACHE_KEY=$(sha256sum tdesktop/Telegram/build/prepare/prepare.py | awk '{ print $1 }')" >> $GITHUB_ENV
+          git config --global user.email "build@example.com"
+          git config --global user.name "build"
 
-      - name: Prepare build environment
-        shell: cmd
+      - name: Native Tools Command Prompt.
+        uses: Eden-CI/msvc-dev-cmd@master
+        with:
+          arch: x64
+          sdk: ${{ env.SDK }}
+          toolset: 14.44
+
+      - name: Libraries cache.
+        id: cache-libs
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.LibrariesPath }}\*
+            !${{ env.LibrariesPath }}\cache_keys
+          key: ${{ runner.os }}-libs-${{ env.CACHE_KEY }}
+          restore-keys: ${{ runner.os }}-libs-
+
+      - name: Libraries.
         run: |
-          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
-          mkdir build && cd build
-          cmake -G Ninja -DCMAKE_BUILD_TYPE=Release ..
+          %GITHUB_WORKSPACE%\tdesktop\Telegram\build\prepare\win.bat skip-release silent
 
-      - name: Compile Telegram.exe
-        shell: cmd
+      - name: Configure and build Telegram.exe.
         run: |
-          cd build
-          ninja Telegram
+          cd tdesktop\Telegram
+          call configure.bat x64 -D TDESKTOP_API_ID=%TG_API_ID% -D TDESKTOP_API_HASH=%TG_API_HASH%
+          cd ..
+          cmake --build out --config Release --parallel
 
-      - name: Upload Windows Telegram.exe Artifact
+      - name: Upload Telegram.exe artifact.
         uses: actions/upload-artifact@v4
         with:
-          name: Telegram-Desktop-v7.3.5-mod.exe
-          path: build/bin/Telegram.exe
+          name: Telegram-Desktop-v7.3.5-mod
+          path: tdesktop/out/Release/Telegram.exe
