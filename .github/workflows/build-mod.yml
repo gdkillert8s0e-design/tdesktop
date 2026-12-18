@@ -23,10 +23,17 @@ jobs:
       - name: Apply mod patches
         shell: bash
         run: |
-          set -e
+          git config core.autocrlf false
+          git reset -q --hard HEAD
           for p in mod-src/patches/*.patch; do
-            echo "Applying $p"
+            sed -i 's/\r$//' "$p"
+            echo "Checking $p"
+            if ! out=$(git apply --binary --check -v "$p" 2>&1); then
+              echo "::error::Patch $p does not apply: $(echo "$out" | tr '\n' ' ' | head -c 900)"
+              exit 1
+            fi
             git apply --binary "$p"
+            echo "Applied $p"
           done
           echo "All mod patches applied"
 
