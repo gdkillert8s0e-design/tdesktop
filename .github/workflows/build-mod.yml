@@ -1,4 +1,4 @@
-name: Build mod (v7.3.5 + sender device + StaticGram icons)
+name: Build mod (v7.3.5 + mod patches)
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 360
 
     env:
-      SDK: "10.0.26100.0"
+      PREPARE_PATH: "Telegram/build/prepare/prepare.py"
       TG_API_ID: ${{ secrets.TG_API_ID || '611335' }}
       TG_API_HASH: ${{ secrets.TG_API_HASH || 'd524b414d21f4d37f08684c1df41ac9c' }}
 
@@ -23,7 +23,12 @@ jobs:
         run: |
           mkdir %userprofile%\TBuild\Libraries
           mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
           echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+
+      - name: Get repository name.
+        shell: bash
+        run: echo "REPO_NAME=tdesktop" >> $GITHUB_ENV
 
       - name: Clone Telegram Desktop v7.3.5.
         uses: actions/checkout@v4
@@ -31,7 +36,7 @@ jobs:
           repository: telegramdesktop/tdesktop
           ref: v7.3.5
           submodules: recursive
-          path: tdesktop
+          path: ${{ env.TBUILD }}\tdesktop
 
       - name: Get mod patches from this repo.
         uses: actions/checkout@v4
@@ -42,10 +47,10 @@ jobs:
       - name: Apply mod patches.
         shell: bash
         run: |
-          cd tdesktop
+          cd "$TBUILD/$REPO_NAME"
           git config core.autocrlf false
           git reset -q --hard HEAD
-          for p in ../mod-src/patches/*.patch; do
+          for p in "$GITHUB_WORKSPACE"/mod-src/patches/*.patch; do
             sed -i 's/\r$//' "$p"
             if ! out=$(git apply --binary --check -v "$p" 2>&1); then
               echo "::error::Patch $p does not apply: $(echo "$out" | tr '\n' ' ' | head -c 900)"
@@ -58,17 +63,35 @@ jobs:
       - name: First set up.
         shell: bash
         run: |
+          DOCPATH=$TBUILD/$REPO_NAME/docs/building-win.md
+          SDK="$(grep "SDK version" $DOCPATH | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
+          echo "SDK=$SDK" >> $GITHUB_ENV
           sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake || true
-          echo "CACHE_KEY=$(sha256sum tdesktop/Telegram/build/prepare/prepare.py | awk '{ print $1 }')" >> $GITHUB_ENV
+          echo "$(sha256sum $TBUILD/$REPO_NAME/$PREPARE_PATH | awk '{ print $1 }')" >> CACHE_KEY.txt
+          echo "$SDK" >> CACHE_KEY.txt
+          echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }')" >> $GITHUB_ENV
           git config --global user.email "build@example.com"
           git config --global user.name "build"
 
-      - name: Native Tools Command Prompt.
-        uses: Eden-CI/msvc-dev-cmd@master
+      - uses: Eden-CI/msvc-dev-cmd@master
+        name: Native Tools Command Prompt.
         with:
           arch: x64
           sdk: ${{ env.SDK }}
           toolset: 14.44
+
+      - name: NuGet sources.
+        run: |
+          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
+          nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
+
+      - name: ThirdParty cache.
+        id: cache-third-party
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: ${{ runner.OS }}-${{ runner.arch }}-third-party-${{ env.CACHE_KEY }}
+          restore-keys: ${{ runner.OS }}-${{ runner.arch }}-third-party-
 
       - name: Libraries cache.
         id: cache-libs
@@ -77,22 +100,33 @@ jobs:
           path: |
             ${{ env.LibrariesPath }}\*
             !${{ env.LibrariesPath }}\cache_keys
-          key: ${{ runner.os }}-libs-${{ env.CACHE_KEY }}
-          restore-keys: ${{ runner.os }}-libs-
+          key: ${{ runner.OS }}-x64-libs-mod-${{ env.CACHE_KEY }}
+          restore-keys: ${{ runner.OS }}-x64-libs-mod-
 
       - name: Libraries.
         run: |
-          %GITHUB_WORKSPACE%\tdesktop\Telegram\build\prepare\win.bat skip-release silent
+          %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat skip-release silent
+
+      - name: Free up some disk space.
+        shell: bash
+        run: find $LibrariesPath '(' '(' ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' ')' -type f ')' -o -empty ')' -delete
 
       - name: Configure and build Telegram.exe.
         run: |
-          cd tdesktop\Telegram
-          call configure.bat x64 -D TDESKTOP_API_ID=%TG_API_ID% -D TDESKTOP_API_HASH=%TG_API_HASH%
-          cd ..
-          cmake --build out --config Release --parallel
+          cd %TBUILD%\%REPO_NAME%\Telegram
+          call configure.bat x64 ^
+          -D TDESKTOP_API_ID=%TG_API_ID% ^
+          -D TDESKTOP_API_HASH=%TG_API_HASH% ^
+          -D CMAKE_CONFIGURATION_TYPES=Debug ^
+          -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF ^
+          -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
+          -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF ^
+          -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF
+          cmake --build ..\out --config Debug --parallel
 
       - name: Upload Telegram.exe artifact.
         uses: actions/upload-artifact@v4
         with:
           name: Telegram-Desktop-v7.3.5-mod
-          path: tdesktop/out/Release/Telegram.exe
+          path: tdesktop/out/Debug/Telegram.exe
+          retention-days: 3
