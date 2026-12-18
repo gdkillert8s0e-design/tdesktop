@@ -85,6 +85,32 @@ jobs:
           nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
           nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
 
+      - name: Free up disk space before libraries.
+        shell: powershell
+        run: |
+          "Free before: {0:N1} GB" -f ((Get-PSDrive C).Free/1GB)
+          $targets = @(
+            'C:\Program Files\Android',
+            'C:\Program Files (x86)\Android',
+            'C:\ProgramData\Microsoft\Android',
+            'C:\Android',
+            'C:\Program Files\Unity',
+            'C:\hostedtoolcache\windows\ghc',
+            'C:\hostedtoolcache\windows\CodeQL',
+            'C:\hostedtoolcache\windows\Ruby',
+            'C:\hostedtoolcache\windows\go',
+            'C:\hostedtoolcache\windows\Java_Temurin',
+            'C:\hostedtoolcache\windows\PyPy',
+            'C:\ProgramData\Docker',
+            'C:\mongodb',
+            'C:\mysql'
+          ) | Where-Object { Test-Path $_ }
+          foreach ($t in $targets) {
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $t
+            "Removed $t"
+          }
+          "Free after: {0:N1} GB" -f ((Get-PSDrive C).Free/1GB)
+
       - name: ThirdParty cache.
         id: cache-third-party
         uses: actions/cache@v4
