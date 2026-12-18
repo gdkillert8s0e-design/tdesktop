@@ -49,8 +49,16 @@ settingsAttentionButtonWithIcon: SettingsButton(settingsButton) {
 	textFg: attentionButtonFg;
 	textFgOver: attentionButtonFgOver;
 }
-settingsFaqKeysLegendIcon: icon {{ "menu/keyboard", menuIconColor }};
-settingsFaqKeysLegendIconOver: icon {{ "menu/keyboard", windowBoldFgOver }};
+settingsFaqKeysLegendIcon: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/keyboard", windowFgActive },
+};
+settingsFaqKeysLegendIconOver: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/keyboard", windowFgActive },
+};
 settingsFaqKeysLegend: IconButton {
 	width: 40px;
 	height: 40px;
@@ -111,10 +119,22 @@ settingsUpdate: SettingsButton(infoMainButton, settingsButtonNoIcon) {
 }
 settingsUpdateStatePosition: point(22px, 29px);
 
-settingsIconInterfaceScale: icon {{ "settings/interface_scale", settingsIconFg }};
+settingsIconInterfaceScale: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/interface_scale", windowFgActive },
+};
 
-settingsPremiumIconDouble: icon {{ "settings/premium/double", settingsIconFg }};
-settingsPremiumIconTags: icon {{ "settings/premium/tags", settingsIconFg }};
+settingsPremiumIconDouble: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/double", windowFgActive },
+};
+settingsPremiumIconTags: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/tags", windowFgActive },
+};
 
 settingsIconChatAutomation: icon {
 	{ size(24px, 24px), transparent },
@@ -123,33 +143,129 @@ settingsIconChatAutomation: icon {
 	{ "chat/ai_star2-20x20", menuIconColor, point(2px, 2px) },
 };
 
-settingsStoriesIconOrder: icon {{ "settings/premium/stories_order", premiumButtonBg1 }};
-settingsStoriesIconStealth: icon {{ "menu/stealth", premiumButtonBg1 }};
-settingsStoriesIconViews: icon {{ "menu/show_in_chat", premiumButtonBg1 }};
-settingsStoriesIconExpiration: icon {{ "settings/premium/timer", premiumButtonBg1 }};
-settingsStoriesIconDownload: icon {{ "menu/download", premiumButtonBg1 }};
-settingsStoriesIconCaption: icon {{ "settings/premium/stories_caption", premiumButtonBg1 }};
-settingsStoriesIconLinks: icon {{ "menu/links_profile", premiumButtonBg1 }};
+settingsStoriesIconOrder: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/stories_order", windowFgActive },
+};
+settingsStoriesIconStealth: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/stealth", windowFgActive },
+};
+settingsStoriesIconViews: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/show_in_chat", windowFgActive },
+};
+settingsStoriesIconExpiration: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/timer", windowFgActive },
+};
+settingsStoriesIconDownload: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/download", windowFgActive },
+};
+settingsStoriesIconCaption: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/stories_caption", windowFgActive },
+};
+settingsStoriesIconLinks: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/links_profile", windowFgActive },
+};
 
-settingsBusinessIconLocation: icon {{ "settings/premium/business/business_location", settingsIconFg }};
-settingsBusinessIconHours: icon {{ "settings/premium/business/business_hours", settingsIconFg }};
-settingsBusinessIconReplies: icon {{ "settings/premium/business/business_quick", settingsIconFg }};
-settingsBusinessIconGreeting: icon {{ "settings/premium/status", settingsIconFg }};
-settingsBusinessIconAway: icon {{ "settings/premium/business/business_away", settingsIconFg }};
-settingsBusinessIconChatbots: icon {{ "settings/premium/business/business_chatbots", settingsIconFg }};
-settingsBusinessIconChatIntro: icon {{ "settings/premium/business/business_intro", settingsIconFg }};
-settingsBusinessIconChatLinks: icon {{ "settings/premium/business/business_links", settingsIconFg }};
+settingsBusinessIconLocation: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/business/business_location", windowFgActive },
+};
+settingsBusinessIconHours: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/business/business_hours", windowFgActive },
+};
+settingsBusinessIconReplies: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/business/business_quick", windowFgActive },
+};
+settingsBusinessIconGreeting: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/status", windowFgActive },
+};
+settingsBusinessIconAway: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/business/business_away", windowFgActive },
+};
+settingsBusinessIconChatbots: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/business/business_chatbots", windowFgActive },
+};
+settingsBusinessIconChatIntro: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/business/business_intro", windowFgActive },
+};
+settingsBusinessIconChatLinks: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/business/business_links", windowFgActive },
+};
 
-settingsBusinessPromoLocation: icon {{ "settings/premium/promo/business_location", premiumButtonBg1 }};
-settingsBusinessPromoHours: icon {{ "settings/premium/promo/business_hours", premiumButtonBg1 }};
-settingsBusinessPromoReplies: icon {{ "settings/premium/promo/business_quickreply", premiumButtonBg1 }};
-settingsBusinessPromoGreeting: icon {{ "menu/welcome_message-24x24", premiumButtonBg1 }};
-settingsBusinessPromoAway: icon {{ "settings/premium/promo/business_away", premiumButtonBg1 }};
-settingsBusinessPromoChatbots: icon {{ "settings/premium/promo/business_chatbot", premiumButtonBg1 }};
-settingsBusinessPromoChatIntro: icon {{ "settings/premium/promo/business_intro", premiumButtonBg1 }};
-settingsBusinessPromoChatLinks: icon {{ "settings/premium/promo/business_chatlink", premiumButtonBg1 }};
+settingsBusinessPromoLocation: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/promo/business_location", windowFgActive },
+};
+settingsBusinessPromoHours: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/promo/business_hours", windowFgActive },
+};
+settingsBusinessPromoReplies: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/promo/business_quickreply", windowFgActive },
+};
+settingsBusinessPromoGreeting: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/welcome_message-24x24", windowFgActive },
+};
+settingsBusinessPromoAway: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/promo/business_away", windowFgActive },
+};
+settingsBusinessPromoChatbots: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/promo/business_chatbot", windowFgActive },
+};
+settingsBusinessPromoChatIntro: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/promo/business_intro", windowFgActive },
+};
+settingsBusinessPromoChatLinks: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/promo/business_chatlink", windowFgActive },
+};
 
-settingsStarRefEarnStars: icon {{ "settings/premium/business/earn_stars", settingsIconFg }};
+settingsStarRefEarnStars: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/business/earn_stars", windowFgActive },
+};
 
 settingsPremiumNewBadge: FlatLabel(defaultFlatLabel) {
 	style: TextStyle(semiboldTextStyle) {
@@ -160,12 +276,32 @@ settingsPremiumNewBadge: FlatLabel(defaultFlatLabel) {
 settingsPremiumNewBadgePosition: point(4px, 1px);
 settingsPremiumNewBadgePadding: margins(4px, 1px, 4px, 1px);
 
-settingsTTLChatsOff: icon {{ "settings/ttl/autodelete_off", windowSubTextFg }};
-settingsTTLChatsOn: icon {{ "settings/ttl/autodelete_on", windowActiveTextFg }};
+settingsTTLChatsOff: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/ttl/autodelete_off", windowFgActive },
+};
+settingsTTLChatsOn: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/ttl/autodelete_on", windowFgActive },
+};
 
-settingsIconAdd: icon {{ "settings/add", windowFgActive }};
-settingsIconRemove: icon {{ "settings/remove", windowFgActive }};
-settingsFolderShareIcon: icon {{ "settings/folder_links", lightButtonFg }};
+settingsIconAdd: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/add", windowFgActive },
+};
+settingsIconRemove: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/remove", windowFgActive },
+};
+settingsFolderShareIcon: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/folder_links", windowFgActive },
+};
 
 settingsCheckbox: Checkbox(defaultBoxCheckbox) {
 	textPosition: point(15px, 1px);
@@ -708,13 +844,37 @@ settingsGiftIconEmoji: IconEmoji {
 settingsCreditsButton: SettingsButton(settingsButton) {
 	padding: margins(62px, 8px, 22px, 8px);
 }
-settingsButtonIconGift: icon {{ "settings/gift", menuIconColor }};
-settingsButtonIconEarn: icon {{ "settings/earn", menuIconColor }};
+settingsButtonIconGift: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/gift", windowFgActive },
+};
+settingsButtonIconEarn: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/earn", windowFgActive },
+};
 
-settingsIconPasskeys: icon {{ "menu/permissions", windowBgActive }};
-settingsIconPasskeysAboutIcon1: icon {{ "menu/permissions", boxTextFg }};
-settingsIconPasskeysAboutIcon2: icon {{ "menu/passcode_winhello", boxTextFg }};
-settingsIconPasskeysAboutIcon3: icon {{ "menu/lock", boxTextFg }};
+settingsIconPasskeys: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/permissions", windowFgActive },
+};
+settingsIconPasskeysAboutIcon1: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/permissions", windowFgActive },
+};
+settingsIconPasskeysAboutIcon2: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/passcode_winhello", windowFgActive },
+};
+settingsIconPasskeysAboutIcon3: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/lock", windowFgActive },
+};
 passkeyCableBox: Box(defaultBox) {
 	buttonPadding: margins(22px, 10px, 22px, 12px);
 }
@@ -735,7 +895,11 @@ settingsAgeVerifyMargin: margins(0px, 6px, 0px, 6px);
 settingsAgeVerifyTitle: FlatLabel(boxTitle) {
 	align: align(top);
 }
-settingsAgeVerifyIcon: icon {{ "settings/filled_verify_age-48x48", windowFgActive }};
+settingsAgeVerifyIcon: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/filled_verify_age-48x48", windowFgActive },
+};
 settingsAgeVerifyIconPadding: margins(16px, 16px, 16px, 16px);
 settingsAgeVerifyIconMargin: margins(0px, 24px, 0px, 14px);
 

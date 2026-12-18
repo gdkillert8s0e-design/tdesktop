@@ -8,199 +8,923 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 using "ui/colors.palette";
 using "ui/widgets/widgets.style";
 
-menuIconReactions: icon {{ "menu/read_reactions", menuIconColor }};
-menuIconReply: icon {{ "menu/reply", menuIconColor }};
-menuIconViewReplies: icon {{ "menu/view_replies", menuIconColor }};
-menuIconEdit: icon {{ "menu/edit", menuIconColor }};
+menuIconReactions: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/read_reactions", windowFgActive },
+};
+menuIconReply: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/reply", windowFgActive },
+};
+menuIconViewReplies: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/view_replies", windowFgActive },
+};
+menuIconEdit: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/edit", windowFgActive },
+};
 menuIconDraw: icon {{ "mediaview/draw", menuIconColor, point(2px, 3px) }};
-menuIconPin: icon {{ "menu/pin", menuIconColor }};
-menuIconUnpin: icon {{ "menu/unpin", menuIconColor }};
-menuIconCopy: icon {{ "menu/copy", menuIconColor }};
-menuIconForward: icon {{ "menu/forward", menuIconColor }};
-menuIconDelete: icon {{ "menu/delete", menuIconColor }};
-menuIconSelect: icon {{ "menu/select", menuIconColor }};
-menuIconSaveImage: icon {{ "menu/save_image", menuIconColor }};
-menuIconStickers: icon {{ "menu/stickers", menuIconColor }};
-menuIconEmoji: icon {{ "menu/emoji", menuIconColor }};
-menuIconCancel: icon {{ "menu/cancel", menuIconColor }};
-menuIconShowInChat: icon {{ "menu/show_in_chat", menuIconColor }};
-menuIconStealth: icon {{ "menu/stealth", menuIconColor }};
-menuIconStealthLocked: icon {{ "menu/stealth_locked", menuIconColor }};
-menuIconGif: icon {{ "menu/gif", menuIconColor }};
-menuIconShowInFolder: icon {{ "menu/show_in_folder", menuIconColor }};
-menuIconDownload: icon {{ "menu/download", menuIconColor }};
-menuIconLink: icon {{ "menu/link", menuIconColor }};
-menuIconBlock: icon {{ "menu/block", menuIconColor }};
-menuIconUnblock: icon {{ "menu/unblock", menuIconColor }};
-menuIconRestartBot: icon {{ "menu/restart_bot", menuIconColor }};
-menuIconReport: icon {{ "menu/report", menuIconColor }};
-menuIconFave: icon {{ "menu/favorite", menuIconColor }};
-menuIconUnfave: icon {{ "menu/unfavorite", menuIconColor }};
-menuIconProfile: icon {{ "menu/profile", menuIconColor }};
-menuIconInfo: icon {{ "menu/info", menuIconColor }};
-menuIconInvite: icon {{ "menu/invite", menuIconColor }};
-menuIconPromote: icon {{ "menu/admin_promote", menuIconColor }};
-menuIconAdmin: icon {{ "menu/admin", menuIconColor }};
-menuIconRemove: icon {{ "menu/remove", menuIconColor }};
-menuIconRetractVote: icon {{ "menu/retract_vote", menuIconColor }};
-menuIconPermissions: icon {{ "menu/permissions", menuIconColor }};
-menuIcon2SV: icon {{ "menu/2sv_on", menuIconColor }};
+menuIconPin: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/pin", windowFgActive },
+};
+menuIconUnpin: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/unpin", windowFgActive },
+};
+menuIconCopy: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/copy", windowFgActive },
+};
+menuIconForward: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/forward", windowFgActive },
+};
+menuIconDelete: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/delete", windowFgActive },
+};
+menuIconSelect: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/select", windowFgActive },
+};
+menuIconSaveImage: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/save_image", windowFgActive },
+};
+menuIconStickers: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/stickers", windowFgActive },
+};
+menuIconEmoji: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/emoji", windowFgActive },
+};
+menuIconCancel: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/cancel", windowFgActive },
+};
+menuIconShowInChat: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/show_in_chat", windowFgActive },
+};
+menuIconStealth: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/stealth", windowFgActive },
+};
+menuIconStealthLocked: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/stealth_locked", windowFgActive },
+};
+menuIconGif: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/gif", windowFgActive },
+};
+menuIconShowInFolder: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/show_in_folder", windowFgActive },
+};
+menuIconDownload: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/download", windowFgActive },
+};
+menuIconLink: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/link", windowFgActive },
+};
+menuIconBlock: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/block", windowFgActive },
+};
+menuIconUnblock: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/unblock", windowFgActive },
+};
+menuIconRestartBot: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/restart_bot", windowFgActive },
+};
+menuIconReport: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/report", windowFgActive },
+};
+menuIconFave: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/favorite", windowFgActive },
+};
+menuIconUnfave: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/unfavorite", windowFgActive },
+};
+menuIconProfile: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/profile", windowFgActive },
+};
+menuIconInfo: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/info", windowFgActive },
+};
+menuIconInvite: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/invite", windowFgActive },
+};
+menuIconPromote: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/admin_promote", windowFgActive },
+};
+menuIconAdmin: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/admin", windowFgActive },
+};
+menuIconRemove: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/remove", windowFgActive },
+};
+menuIconRetractVote: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/retract_vote", windowFgActive },
+};
+menuIconPermissions: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/permissions", windowFgActive },
+};
+menuIcon2SV: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/2sv_on", windowFgActive },
+};
 //menuIconOff2SV: icon {{ "menu/2sv_off", menuIconColor }};
-menuIconShare: icon {{ "menu/share", menuIconColor }};
-menuIconSharing: icon {{ "menu/share2", menuIconColor }};
-menuIconArchive: icon {{ "menu/archive", menuIconColor }};
-menuIconUnarchive: icon {{ "menu/unarchive", menuIconColor }};
-menuIconMarkRead: icon {{ "menu/read", menuIconColor }};
-menuIconMarkUnread: icon {{ "menu/unread", menuIconColor }};
-menuIconChangeColors: icon {{ "menu/colors", menuIconColor }};
-menuIconExport: icon {{ "menu/export", menuIconColor }};
-menuIconClear: icon {{ "menu/clear", menuIconColor }};
-menuIconManage: icon {{ "menu/manage", menuIconColor }};
-menuIconDiscussion: icon {{ "menu/discussion", menuIconColor }};
-menuIconStats: icon {{ "menu/stats", menuIconColor }};
-menuIconBoosts: icon {{ "menu/boosts", menuIconColor }};
-menuIconEarn: icon {{ "menu/earn", menuIconColor }};
-menuIconCancelFee: icon {{ "menu/cancel_fee", menuIconColor }};
-menuIconCreatePoll: icon {{ "menu/create_poll", menuIconColor }};
-menuIconCreateTodoList: icon {{ "menu/select", menuIconColor }};
+menuIconShare: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/share", windowFgActive },
+};
+menuIconSharing: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/share2", windowFgActive },
+};
+menuIconArchive: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/archive", windowFgActive },
+};
+menuIconUnarchive: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/unarchive", windowFgActive },
+};
+menuIconMarkRead: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/read", windowFgActive },
+};
+menuIconMarkUnread: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/unread", windowFgActive },
+};
+menuIconChangeColors: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/colors", windowFgActive },
+};
+menuIconExport: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/export", windowFgActive },
+};
+menuIconClear: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/clear", windowFgActive },
+};
+menuIconManage: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/manage", windowFgActive },
+};
+menuIconDiscussion: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/discussion", windowFgActive },
+};
+menuIconStats: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/stats", windowFgActive },
+};
+menuIconBoosts: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/boosts", windowFgActive },
+};
+menuIconEarn: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/earn", windowFgActive },
+};
+menuIconCancelFee: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/cancel_fee", windowFgActive },
+};
+menuIconCreatePoll: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/create_poll", windowFgActive },
+};
+menuIconCreateTodoList: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/select", windowFgActive },
+};
 menuIconArticle: icon {{ "/menu/article_rich-24x24", menuIconColor }};
-menuIconQrCode: icon {{ "menu/qr_code", menuIconColor }};
-menuIconExpand: icon {{ "menu/expand", menuIconColor }};
-menuIconCollapse: icon {{ "menu/collapse", menuIconColor }};
+menuIconQrCode: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/qr_code", windowFgActive },
+};
+menuIconExpand: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/expand", windowFgActive },
+};
+menuIconCollapse: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/collapse", windowFgActive },
+};
 menuIconZoomIn: icon {{ "/menu/zoom_in-24x24", menuIconColor }};
 menuIconZoomOut: icon {{ "/menu/zoom_out-24x24", menuIconColor }};
-menuIconToMainMenu: icon {{ "menu/move_to_menu", menuIconColor }};
-menuIconFromMainMenu: icon {{ "menu/move_from_menu", menuIconColor }};
-menuIconAddAccount: icon {{ "menu/add_account", menuIconColor }};
-menuIconMute: icon {{ "menu/mute", menuIconColor }};
-menuIconUnmute: icon {{ "menu/unmute", menuIconColor }};
-menuIconSchedule: icon {{ "menu/calendar", menuIconColor }};
-menuIconReschedule: icon {{ "menu/reschedule", menuIconColor }};
-menuIconSend: icon {{ "menu/send", menuIconColor }};
-menuIconWhenOnline: icon {{ "menu/send_when_online", menuIconColor }};
-menuIconPalette: icon {{ "menu/palette", menuIconColor }};
-menuIconImportTheme: icon {{ "menu/import_theme", menuIconColor }};
-menuIconExportTheme: icon {{ "menu/export_theme", menuIconColor }};
-menuIconRestore: icon {{ "menu/restore", menuIconColor }};
-menuIconSettings: icon {{ "menu/settings", menuIconColor }};
-menuIconCopyright: icon {{ "menu/copyright", menuIconColor }};
-menuIconDrugs: icon {{ "menu/drugs", menuIconColor }};
-menuIconFake: icon {{ "menu/fake", menuIconColor }};
-menuIconPersonal: icon {{ "menu/personal", menuIconColor }};
-menuIconPorn: icon {{ "menu/porn", menuIconColor }};
-menuIconViolence: icon {{ "menu/violence", menuIconColor }};
-menuIconMuteFor: icon {{ "menu/mute_for", menuIconColor }};
-menuIconSilent: icon {{ "menu/silent", menuIconColor }};
-menuIconCustomize: icon {{ "menu/customize", menuIconColor }};
-menuIconSoundOn: icon {{ "menu/sound_enable", menuIconColor }};
-menuIconSoundOff: icon {{ "menu/sound_disable", menuIconColor }};
-menuIconSoundSelect: icon {{ "menu/sound_select", menuIconColor }};
-menuIconSoundAdd: icon {{ "menu/sound_add", menuIconColor }};
-menuIconFile: icon {{ "menu/file", menuIconColor }};
-menuIconPhoto: icon {{ "menu/image", menuIconColor }};
-menuIconAddToFolder: icon {{ "menu/add_to_folder", menuIconColor }};
-menuIconLeave: icon {{ "menu/leave", menuIconColor }};
-menuIconGiftPremium: icon {{ "menu/gift_premium", menuIconColor }};
-menuIconSearch: icon {{ "menu/search", menuIconColor }};
-menuIconStartStream: icon {{ "menu/start_stream", menuIconColor }};
-menuIconStartStreamWith: icon {{ "menu/start_stream_with", menuIconColor }};
-menuIconVideoChat: icon {{ "menu/video_chat", menuIconColor }};
-menuIconTranslate: icon {{ "menu/translate", menuIconColor }};
-menuIconReportAntiSpam: icon {{ "menu/false_positive", menuIconColor }};
-menuIconSpoiler: icon {{ "menu/spoiler_on", menuIconColor }};
-menuIconQualityHigh: icon {{ "menu/quality_hd", menuIconColor }};
-menuIconPhotoSet: icon {{ "menu/photo_set", menuIconColor }};
-menuIconPhotoSuggest: icon {{ "menu/photo_suggest", menuIconColor }};
-menuIconNewWindow: icon {{ "menu/new_window", menuIconColor }};
-menuIconChatBubble: icon {{ "menu/chat_bubble", menuIconColor }};
-menuIconPhone: icon {{ "menu/phone", menuIconColor }};
-menuIconChannel: icon {{ "menu/channel", menuIconColor }};
-menuIconStoriesSavedSection: icon {{ "menu/stories_saved_section", menuIconColor }};
-menuIconStoriesArchiveSection: icon {{ "menu/stories_archive_section", menuIconColor }};
-menuIconStoriesSave: icon {{ "menu/stories_save", menuIconColor }};
-menuIconStoriesArchive: icon {{ "menu/archive", menuIconColor }};
-menuIconArchiveOpen: icon {{ "menu/archive_open", menuIconColor }};
-menuIconGroups: icon {{ "menu/groups", menuIconColor }};
-menuIconSavedMessages: icon {{ "menu/saved_messages", menuIconColor }};
-menuIconNightMode: icon {{ "menu/night_mode", menuIconColor }};
-menuIconNotifications: icon {{ "menu/info_notifications", menuIconColor }};
-menuIconLock: icon {{ "menu/lock", menuIconColor }};
-menuIconPowerUsage: icon {{ "menu/power_usage", menuIconColor }};
-menuIconFaq: icon {{ "menu/faq", menuIconColor }};
+menuIconToMainMenu: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/move_to_menu", windowFgActive },
+};
+menuIconFromMainMenu: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/move_from_menu", windowFgActive },
+};
+menuIconAddAccount: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/add_account", windowFgActive },
+};
+menuIconMute: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/mute", windowFgActive },
+};
+menuIconUnmute: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/unmute", windowFgActive },
+};
+menuIconSchedule: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/calendar", windowFgActive },
+};
+menuIconReschedule: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/reschedule", windowFgActive },
+};
+menuIconSend: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/send", windowFgActive },
+};
+menuIconWhenOnline: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/send_when_online", windowFgActive },
+};
+menuIconPalette: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/palette", windowFgActive },
+};
+menuIconImportTheme: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/import_theme", windowFgActive },
+};
+menuIconExportTheme: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/export_theme", windowFgActive },
+};
+menuIconRestore: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/restore", windowFgActive },
+};
+menuIconSettings: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/settings", windowFgActive },
+};
+menuIconCopyright: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/copyright", windowFgActive },
+};
+menuIconDrugs: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/drugs", windowFgActive },
+};
+menuIconFake: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/fake", windowFgActive },
+};
+menuIconPersonal: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/personal", windowFgActive },
+};
+menuIconPorn: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/porn", windowFgActive },
+};
+menuIconViolence: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/violence", windowFgActive },
+};
+menuIconMuteFor: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/mute_for", windowFgActive },
+};
+menuIconSilent: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/silent", windowFgActive },
+};
+menuIconCustomize: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/customize", windowFgActive },
+};
+menuIconSoundOn: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/sound_enable", windowFgActive },
+};
+menuIconSoundOff: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/sound_disable", windowFgActive },
+};
+menuIconSoundSelect: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/sound_select", windowFgActive },
+};
+menuIconSoundAdd: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/sound_add", windowFgActive },
+};
+menuIconFile: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/file", windowFgActive },
+};
+menuIconPhoto: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/image", windowFgActive },
+};
+menuIconAddToFolder: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/add_to_folder", windowFgActive },
+};
+menuIconLeave: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/leave", windowFgActive },
+};
+menuIconGiftPremium: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/gift_premium", windowFgActive },
+};
+menuIconSearch: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/search", windowFgActive },
+};
+menuIconStartStream: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/start_stream", windowFgActive },
+};
+menuIconStartStreamWith: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/start_stream_with", windowFgActive },
+};
+menuIconVideoChat: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/video_chat", windowFgActive },
+};
+menuIconTranslate: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/translate", windowFgActive },
+};
+menuIconReportAntiSpam: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/false_positive", windowFgActive },
+};
+menuIconSpoiler: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/spoiler_on", windowFgActive },
+};
+menuIconQualityHigh: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/quality_hd", windowFgActive },
+};
+menuIconPhotoSet: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/photo_set", windowFgActive },
+};
+menuIconPhotoSuggest: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/photo_suggest", windowFgActive },
+};
+menuIconNewWindow: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/new_window", windowFgActive },
+};
+menuIconChatBubble: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/chat_bubble", windowFgActive },
+};
+menuIconPhone: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/phone", windowFgActive },
+};
+menuIconChannel: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/channel", windowFgActive },
+};
+menuIconStoriesSavedSection: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/stories_saved_section", windowFgActive },
+};
+menuIconStoriesArchiveSection: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/stories_archive_section", windowFgActive },
+};
+menuIconStoriesSave: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/stories_save", windowFgActive },
+};
+menuIconStoriesArchive: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/archive", windowFgActive },
+};
+menuIconArchiveOpen: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/archive_open", windowFgActive },
+};
+menuIconGroups: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/groups", windowFgActive },
+};
+menuIconSavedMessages: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/saved_messages", windowFgActive },
+};
+menuIconNightMode: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/night_mode", windowFgActive },
+};
+menuIconNotifications: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/info_notifications", windowFgActive },
+};
+menuIconLock: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/lock", windowFgActive },
+};
+menuIconPowerUsage: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/power_usage", windowFgActive },
+};
+menuIconFaq: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/faq", windowFgActive },
+};
 menuIconEmojiObjects: icon {{ "emoji/emoji_objects", menuIconColor }};
-menuIconUsername: icon {{ "menu/payment_email", menuIconColor }};
-menuIconDevices: icon {{ "menu/devices", menuIconColor }};
-menuIconNetwork: icon {{ "menu/network", menuIconColor }};
-menuIconStorage: icon {{ "menu/storage", menuIconColor }};
-menuIconExperimental: icon {{ "menu/experimental", menuIconColor }};
-menuIconCallsReceive: icon {{ "menu/calls_receive", menuIconColor }};
-menuIconDockBounce: icon {{ "menu/dock_bounce", menuIconColor }};
-menuIconRecoveryEmail: icon {{ "menu/recovery_email", menuIconColor }};
-menuIconTimer: icon {{ "menu/timer", menuIconColor }};
-menuIconTopics: icon {{ "menu/topics", menuIconColor }};
-menuIconGroupReactions: icon {{ "menu/group_reactions", menuIconColor }};
-menuIconLinks: icon {{ "menu/links_profile", menuIconColor }};
-menuIconGroupLog: icon {{ "menu/group_log", menuIconColor }};
-menuIconSigned: icon {{ "menu/signed", menuIconColor }};
-menuIconAntispam: icon {{ "menu/antispam", menuIconColor }};
-menuIconChatDiscuss: icon {{ "menu/chat_discuss", menuIconColor }};
-menuIconChats: icon {{ "menu/chats", menuIconColor }};
-menuIconBot: icon {{ "menu/bot", menuIconColor }};
-menuIconBotCommands: icon {{ "menu/bot_commands", menuIconColor }};
-menuIconPremium: icon {{ "menu/premium", menuIconColor }};
-menuIconShop: icon {{ "menu/shop", menuIconColor }};
-menuIconIpAddress: icon {{ "menu/ip_address", menuIconColor }};
-menuIconAddress: icon {{ "menu/payment_address", menuIconColor }};
-menuIconShowAll: icon {{ "menu/all_media", menuIconColor }};
+menuIconUsername: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/payment_email", windowFgActive },
+};
+menuIconDevices: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/devices", windowFgActive },
+};
+menuIconNetwork: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/network", windowFgActive },
+};
+menuIconStorage: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/storage", windowFgActive },
+};
+menuIconExperimental: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/experimental", windowFgActive },
+};
+menuIconCallsReceive: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/calls_receive", windowFgActive },
+};
+menuIconDockBounce: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/dock_bounce", windowFgActive },
+};
+menuIconRecoveryEmail: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/recovery_email", windowFgActive },
+};
+menuIconTimer: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/timer", windowFgActive },
+};
+menuIconTopics: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/topics", windowFgActive },
+};
+menuIconGroupReactions: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/group_reactions", windowFgActive },
+};
+menuIconLinks: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/links_profile", windowFgActive },
+};
+menuIconGroupLog: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/group_log", windowFgActive },
+};
+menuIconSigned: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/signed", windowFgActive },
+};
+menuIconAntispam: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/antispam", windowFgActive },
+};
+menuIconChatDiscuss: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/chat_discuss", windowFgActive },
+};
+menuIconChats: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/chats", windowFgActive },
+};
+menuIconBot: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/bot", windowFgActive },
+};
+menuIconBotCommands: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/bot_commands", windowFgActive },
+};
+menuIconPremium: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/premium", windowFgActive },
+};
+menuIconShop: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/shop", windowFgActive },
+};
+menuIconIpAddress: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/ip_address", windowFgActive },
+};
+menuIconAddress: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/payment_address", windowFgActive },
+};
+menuIconShowAll: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/all_media", windowFgActive },
+};
 menuIconReplace: icon {{ "chat/input_replace", menuIconColor }};
-menuIconAbove: icon {{ "menu/link_above", menuIconColor }};
-menuIconBelow: icon {{ "menu/link_below", menuIconColor }};
+menuIconAbove: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/link_above", windowFgActive },
+};
+menuIconBelow: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/link_below", windowFgActive },
+};
 menuIconTableSubmenuDelete: menuIconDelete;
-menuIconEnlarge: icon {{ "menu/link_enlarge", menuIconColor }};
-menuIconShrink: icon {{ "menu/link_shrink", menuIconColor }};
-menuIconUserShow: icon {{ "menu/name_show", menuIconColor }};
-menuIconUserHide: icon {{ "menu/name_hide", menuIconColor }};
-menuIconUserHideDisabled: icon {{ "menu/name_hide", windowSubTextFg }};
-menuIconCaptionShow: icon {{ "menu/caption_show", menuIconColor }};
-menuIconCaptionHide: icon {{ "menu/caption_hide", menuIconColor }};
-menuIconAsTopics: icon {{ "menu/mode_topics", menuIconColor }};
-menuIconAsMessages: icon {{ "menu/mode_messages", menuIconColor }};
+menuIconEnlarge: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/link_enlarge", windowFgActive },
+};
+menuIconShrink: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/link_shrink", windowFgActive },
+};
+menuIconUserShow: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/name_show", windowFgActive },
+};
+menuIconUserHide: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/name_hide", windowFgActive },
+};
+menuIconUserHideDisabled: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/name_hide", windowFgActive },
+};
+menuIconCaptionShow: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/caption_show", windowFgActive },
+};
+menuIconCaptionHide: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/caption_hide", windowFgActive },
+};
+menuIconAsTopics: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/mode_topics", windowFgActive },
+};
+menuIconAsMessages: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/mode_messages", windowFgActive },
+};
 menuIconTagFilter: icon{{ "menu/tag_filter", menuIconColor }};
 menuIconTagRename: icon{{ "menu/tag_rename", menuIconColor }};
-menuIconTagRemove: icon {{ "menu/tag_remove", menuIconColor }};
-menuIconTagSell: icon {{ "menu/tag_sell", menuIconColor }};
-menuIconGroupsHide: icon {{ "menu/hide_members", menuIconColor }};
-menuIconFont: icon {{ "menu/fonts", menuIconColor }};
-menuIconFactcheck: icon {{ "menu/factcheck", menuIconColor }};
-menuIconWinHello: icon {{ "menu/passcode_winhello", menuIconColor }};
-menuIconTouchID: icon {{ "menu/passcode_finger", menuIconColor }};
-menuIconAppleWatch: icon {{ "menu/passcode_watch", menuIconColor }};
+menuIconTagRemove: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/tag_remove", windowFgActive },
+};
+menuIconTagSell: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/tag_sell", windowFgActive },
+};
+menuIconGroupsHide: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/hide_members", windowFgActive },
+};
+menuIconFont: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/fonts", windowFgActive },
+};
+menuIconFactcheck: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/factcheck", windowFgActive },
+};
+menuIconWinHello: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/passcode_winhello", windowFgActive },
+};
+menuIconTouchID: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/passcode_finger", windowFgActive },
+};
+menuIconAppleWatch: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/passcode_watch", windowFgActive },
+};
 menuIconSystemPwd: menuIconPermissions;
-menuIconStarRefShare: icon {{ "menu/stars_share", menuIconColor }};
-menuIconStarRefLink: icon {{ "settings/premium/features/feature_links2", menuIconColor }};
-menuIconTransparent: icon {{ "menu/affiliate_transparent", menuIconColor }};
-menuIconLike: icon {{ "menu/affiliate_simple", menuIconColor }};
-menuIconTradable: icon {{ "menu/tradable", menuIconColor }};
-menuIconUnique: icon {{ "menu/unique", menuIconColor }};
-menuIconUniqueProfile: icon {{ "settings/premium/features/feature_profile_cover", menuIconColor }};
-menuIconNftWear: icon {{ "menu/nft_wear", menuIconColor }};
-menuIconNftTakeOff: icon {{ "menu/nft_takeoff", menuIconColor }};
-menuIconShortcut: icon {{ "menu/shortcut", menuIconColor }};
-menuIconKeysLegend: icon {{ "menu/keyboard", menuIconColor }};
-menuIconHourglass: icon {{ "menu/hourglass", menuIconColor }};
+menuIconStarRefShare: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/stars_share", windowFgActive },
+};
+menuIconStarRefLink: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/features/feature_links2", windowFgActive },
+};
+menuIconTransparent: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/affiliate_transparent", windowFgActive },
+};
+menuIconLike: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/affiliate_simple", windowFgActive },
+};
+menuIconTradable: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/tradable", windowFgActive },
+};
+menuIconUnique: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/unique", windowFgActive },
+};
+menuIconUniqueProfile: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "settings/sg/premium/features/feature_profile_cover", windowFgActive },
+};
+menuIconNftWear: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/nft_wear", windowFgActive },
+};
+menuIconNftTakeOff: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/nft_takeoff", windowFgActive },
+};
+menuIconShortcut: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/shortcut", windowFgActive },
+};
+menuIconKeysLegend: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/keyboard", windowFgActive },
+};
+menuIconHourglass: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/hourglass", windowFgActive },
+};
 menuIconPayment: icon {{ "payments/payment_card", menuIconColor }};
-menuIconOrderPrice: icon {{ "menu/order_price", menuIconColor }};
-menuIconOrderDate: icon {{ "menu/order_date", menuIconColor }};
-menuIconOrderNumber: icon {{ "menu/order_number", menuIconColor }};
-menuIconAdd: icon {{ "menu/add", menuIconColor }};
-menuIconStickerCreate: icon {{ "menu/sticker_add", menuIconColor }};
-menuIconStickerAdd: icon {{ "menu/sticker_select", menuIconColor }};
-menuIconRatingGifts: icon {{ "menu/rating_gifts-24x24", menuIconColor }};
-menuIconRatingUsers: icon {{ "menu/users_stars-24x24", menuIconColor }};
-menuIconRatingRefund: icon {{ "menu/rating_refund-24x24", menuIconColor }};
-menuIconAuctionDrop: icon {{ "menu/auction_drop", menuIconColor }};
-menuIconStarsRefund: icon {{ "menu/auction_refund", menuIconColor }};
-menuIconStarsCarryover: icon {{ "menu/auction_carry", menuIconColor }};
+menuIconOrderPrice: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/order_price", windowFgActive },
+};
+menuIconOrderDate: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/order_date", windowFgActive },
+};
+menuIconOrderNumber: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/order_number", windowFgActive },
+};
+menuIconAdd: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/add", windowFgActive },
+};
+menuIconStickerCreate: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/sticker_add", windowFgActive },
+};
+menuIconStickerAdd: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/sticker_select", windowFgActive },
+};
+menuIconRatingGifts: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/rating_gifts-24x24", windowFgActive },
+};
+menuIconRatingUsers: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/users_stars-24x24", windowFgActive },
+};
+menuIconRatingRefund: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/rating_refund-24x24", windowFgActive },
+};
+menuIconAuctionDrop: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/auction_drop", windowFgActive },
+};
+menuIconStarsRefund: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/auction_refund", windowFgActive },
+};
+menuIconStarsCarryover: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/auction_carry", windowFgActive },
+};
 menuIconTon: icon {
 	{ "payments/ton_emoji_body-18x18", windowActiveTextFg, point(3px, 2px) },
 	{ "payments/ton_emoji_shine-18x18", windowFgActive, point(3px, 2px) },
@@ -211,77 +935,285 @@ menuIconCraftChance: icon{{ "menu/craft_chance-24x24", menuIconColor }};
 menuIconCraft: icon{{ "menu/craft_start-24x24", menuIconColor }};
 menuIconTagAdd: icon{{ "menu/tag_add-24x24", menuIconColor }};
 menuIconTagEdit: icon{{ "menu/tag_edit-24x24", menuIconColor }};
-menuIconDownloadOff: icon {{ "menu/download_off-24x24", menuIconColor }};
-menuIconShareOff: icon {{ "menu/share_off-24x24", menuIconColor }};
-menuIconShareOn: icon {{ "menu/share_on-24x24", menuIconColor }};
-menuIconCommunity: icon {{ "menu/community-24x24", menuIconColor }};
-menuIconPendingRequests: icon {{ "menu/pending_requests-24x24", menuIconColor }};
-menuIconRemovedUsers: icon {{ "menu/removed_users-24x24", menuIconColor }};
-menuIconWelcomeMessage: icon {{ "menu/welcome_message-24x24", menuIconColor }};
-menuIconStar: icon {{ "menu/star", menuIconColor }};
+menuIconDownloadOff: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/download_off-24x24", windowFgActive },
+};
+menuIconShareOff: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/share_off-24x24", windowFgActive },
+};
+menuIconShareOn: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/share_on-24x24", windowFgActive },
+};
+menuIconCommunity: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/community-24x24", windowFgActive },
+};
+menuIconPendingRequests: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/pending_requests-24x24", windowFgActive },
+};
+menuIconRemovedUsers: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/removed_users-24x24", windowFgActive },
+};
+menuIconWelcomeMessage: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/welcome_message-24x24", windowFgActive },
+};
+menuIconStar: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/star", windowFgActive },
+};
 
-menuIconTTL: icon {{ "menu/auto_delete", menuIconColor }};
+menuIconTTL: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/auto_delete", windowFgActive },
+};
 
-menuIconMuteForAny: icon {{ "menu/mute_for_plain", menuIconColor }};
+menuIconMuteForAny: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/mute_for_plain", windowFgActive },
+};
 menuIconMuteForAnyTextPosition: point(14px, 9px);
 menuIconMuteForAnyTextFont: font(8px semibold);
 
-menuBlueIconPhotoSet: icon {{ "menu/photo_set", lightButtonFg }};
+menuBlueIconPhotoSet: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/photo_set", windowFgActive },
+};
 menuBlueIconPremium: icon{{ "menu/premium", lightButtonFg }};
 menuBlueIconColorNames: icon{{ "settings/premium/features/feature_color_names", lightButtonFg }};
 menuBlueIconWallpaper: icon{{ "settings/premium/features/feature_wallpaper", lightButtonFg }};
 menuBlueIconEmojiStatus: icon{{ "settings/premium/features/feature_status", lightButtonFg }};
 menuBlueIconEmojiPack: icon{{ "settings/premium/features/feature_emoji_pack", lightButtonFg }};
-menuBlueIconGroupCreate: icon {{ "menu/groups_create", lightButtonFg }};
+menuBlueIconGroupCreate: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/groups_create", windowFgActive },
+};
 
-mediaMenuIconStickers: icon {{ "menu/stickers", mediaviewMenuFg }};
-mediaMenuIconCancel: icon {{ "menu/cancel", mediaviewMenuFg }};
-mediaMenuIconChannel: icon {{ "menu/channel", mediaviewMenuFg }};
-mediaMenuIconShowInChat: icon {{ "menu/show_in_chat", mediaviewMenuFg }};
-mediaMenuIconShowInFolder: icon {{ "menu/show_in_folder", mediaviewMenuFg }};
-mediaMenuIconDownload: icon {{ "menu/download", mediaviewMenuFg }};
-mediaMenuIconDownloadLocked: icon {{ "menu/download_locked", mediaviewMenuFg }};
-mediaMenuIconCopy: icon {{ "menu/copy", mediaviewMenuFg }};
-mediaMenuIconForward: icon {{ "menu/forward", mediaviewMenuFg }};
-mediaMenuIconShare: icon {{ "menu/share2", mediaviewMenuFg }};
-mediaMenuIconDelete: icon {{ "menu/delete", mediaviewMenuFg }};
-mediaMenuIconShowAll: icon {{ "menu/all_media", mediaviewMenuFg }};
-mediaMenuIconProfile: icon {{ "menu/profile", mediaviewMenuFg }};
-mediaMenuIconReport: icon {{ "menu/report", mediaviewMenuFg }};
-mediaMenuIconSaveStory: icon {{ "menu/stories_save", mediaviewMenuFg }};
-mediaMenuIconArchiveStory: icon {{ "menu/archive", mediaviewMenuFg }};
-mediaMenuIconStealthLocked: icon {{ "menu/stealth_locked", mediaviewMenuFg }};
-mediaMenuIconStealth: icon {{ "menu/stealth", mediaviewMenuFg }};
-mediaMenuIconStats: icon {{ "menu/stats", mediaviewMenuFg }};
-mediaMenuIconRemove: icon {{ "menu/remove", mediaviewMenuFg }};
-mediaMenuIconRetractVote: icon {{ "menu/retract_vote", mediaviewMenuFg }};
-mediaMenuIconStar: icon {{ "menu/star", mediaviewMenuFg }};
+mediaMenuIconStickers: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/stickers", windowFgActive },
+};
+mediaMenuIconCancel: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/cancel", windowFgActive },
+};
+mediaMenuIconChannel: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/channel", windowFgActive },
+};
+mediaMenuIconShowInChat: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/show_in_chat", windowFgActive },
+};
+mediaMenuIconShowInFolder: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/show_in_folder", windowFgActive },
+};
+mediaMenuIconDownload: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/download", windowFgActive },
+};
+mediaMenuIconDownloadLocked: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/download_locked", windowFgActive },
+};
+mediaMenuIconCopy: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/copy", windowFgActive },
+};
+mediaMenuIconForward: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/forward", windowFgActive },
+};
+mediaMenuIconShare: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/share2", windowFgActive },
+};
+mediaMenuIconDelete: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/delete", windowFgActive },
+};
+mediaMenuIconShowAll: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/all_media", windowFgActive },
+};
+mediaMenuIconProfile: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/profile", windowFgActive },
+};
+mediaMenuIconReport: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/report", windowFgActive },
+};
+mediaMenuIconSaveStory: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/stories_save", windowFgActive },
+};
+mediaMenuIconArchiveStory: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/archive", windowFgActive },
+};
+mediaMenuIconStealthLocked: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/stealth_locked", windowFgActive },
+};
+mediaMenuIconStealth: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/stealth", windowFgActive },
+};
+mediaMenuIconStats: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/stats", windowFgActive },
+};
+mediaMenuIconRemove: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/remove", windowFgActive },
+};
+mediaMenuIconRetractVote: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/retract_vote", windowFgActive },
+};
+mediaMenuIconStar: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/star", windowFgActive },
+};
 
-mediaMenuIconInfo: icon {{ "menu/info", mediaviewMenuFg }};
-mediaMenuIconBlock: icon {{ "menu/block", mediaviewMenuFg }};
+mediaMenuIconInfo: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/info", windowFgActive },
+};
+mediaMenuIconBlock: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/block", windowFgActive },
+};
 
-mediaMenuIconFlip: icon {{ "menu/flip", mediaviewMenuFg }};
-mediaMenuIconEdit: icon {{ "menu/edit", mediaviewMenuFg }};
-mediaMenuIconNightMode: icon {{ "menu/night_mode", mediaviewMenuFg }};
-mediaMenuIconFont: icon {{ "menu/fonts", mediaviewMenuFg }};
+mediaMenuIconFlip: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/flip", windowFgActive },
+};
+mediaMenuIconEdit: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/edit", windowFgActive },
+};
+mediaMenuIconNightMode: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/night_mode", windowFgActive },
+};
+mediaMenuIconFont: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/fonts", windowFgActive },
+};
 mediaMenuIconTextStylePlain: icon {{ "menu/text_style_plain-22x22", mediaviewMenuFg, point(0px, 2px) }};
 mediaMenuIconTextStyleFramed: icon {{ "menu/text_style_framed-22x22", mediaviewMenuFg, point(0px, 2px) }};
 mediaMenuIconTextStyleSemiTransparent: icon {{ "menu/text_style_semi-22x22", mediaviewMenuFg, point(0px, 2px) }};
 mediaMenuIconTextStyleOpaque: icon {{ "menu/text_style_opaque-22x22", mediaviewMenuFg, point(0px, 2px) }};
 
-menuIconDeleteAttention: icon {{ "menu/delete", menuIconAttentionColor }};
-menuIconLeaveAttention: icon {{ "menu/leave", menuIconAttentionColor }};
-menuIconCommunityRemoveAttention: icon {{ "menu/community_remove-24x24", menuIconAttentionColor }};
-menuIconDisableAttention: icon {{ "menu/disable", menuIconAttentionColor }};
-menuIconReportAttention: icon {{ "menu/report", menuIconAttentionColor }};
-menuIconRestoreAttention: icon {{ "menu/restore", menuIconAttentionColor }};
-menuIconTagRemoveAttention: icon {{ "menu/tag_remove", menuIconAttentionColor }};
-menuIconCancelAttention: icon {{ "menu/cancel", menuIconAttentionColor }};
-menuIconBlockAttention: icon {{ "menu/block", menuIconAttentionColor }};
-menuIconRemoveAttention: icon {{ "menu/remove", menuIconAttentionColor }};
+menuIconDeleteAttention: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/delete", windowFgActive },
+};
+menuIconLeaveAttention: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/leave", windowFgActive },
+};
+menuIconCommunityRemoveAttention: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/community_remove-24x24", windowFgActive },
+};
+menuIconDisableAttention: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/disable", windowFgActive },
+};
+menuIconReportAttention: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/report", windowFgActive },
+};
+menuIconRestoreAttention: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/restore", windowFgActive },
+};
+menuIconTagRemoveAttention: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/tag_remove", windowFgActive },
+};
+menuIconCancelAttention: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/cancel", windowFgActive },
+};
+menuIconBlockAttention: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/block", windowFgActive },
+};
+menuIconRemoveAttention: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/remove", windowFgActive },
+};
 
-menuIconBlockSettings: icon {{ "menu/block", windowBgActive }};
-menuIconInviteSettings: icon {{ "menu/invite", lightButtonFg }};
+menuIconBlockSettings: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/block", windowFgActive },
+};
+menuIconInviteSettings: icon {
+	{ "menu/sg/_bg", attentionButtonFg },
+	{ "menu/sg/_gloss", windowFgActive },
+	{ "menu/sg/invite", windowFgActive },
+};
 
 playerSpeedSlow: icon {{ "player/speed/audiospeed_menu_0.5", menuIconColor }};
 playerSpeedSlowActive: icon {{ "player/speed/audiospeed_menu_0.5", mediaPlayerActiveFg }};
