@@ -34,10 +34,10 @@ index 41b21cc..09610a9 100644
  		action.replyTo = replyTo();
 diff --git a/Telegram/SourceFiles/mod/mod_commands.h b/Telegram/SourceFiles/mod/mod_commands.h
 new file mode 100644
-index 0000000..f158f7a
+index 0000000..2995dd6
 --- /dev/null
 +++ b/Telegram/SourceFiles/mod/mod_commands.h
-@@ -0,0 +1,532 @@
+@@ -0,0 +1,816 @@
 +// Local mod commands.
 +//
 +// When the user sends a message that starts with a known command (".help",
@@ -293,13 +293,295 @@ index 0000000..f158f7a
 +		u"qr"_q, u"tr"_q, u"translate"_q, u"sum"_q, u"tldr"_q, u"remind"_q, u"r"_q,
 +		u"save"_q, u"s"_q, u"emojitest"_q, u"et"_q, u"afk"_q, u"e"_q, u"edit"_q,
 +		u"mute"_q, u"unmute"_q, u"del"_q, u"d"_q, u"antidel"_q, u"antidelete"_q,
-+		u"antiedit"_q, u"watch"_q, u"games"_q, u"game"_q, u"quiz"_q, u"guess"_q,
-+		u"hl"_q, u"duel"_q, u"ttt"_q, u"poll"_q, u"reaction"_q, u"react"_q,
-+		u"wordchain"_q, u"countdown"_q, u"cd"_q, u"clean"_q, u"randomuser"_q,
++		u"antiedit"_q, u"watch"_q, 		u"duel"_q, u"poll"_q, u"reaction"_q, u"react"_q,
++		u"countdown"_q, u"cd"_q, u"clean"_q, u"randomuser"_q,
 +		u"quote"_q, u"q"_q, u"cspam"_q, u"dspam"_q, u"info"_q, u"admin"_q,
-+		u"stats"_q, u"rps"_q, u"8ball"_q, u"truth"_q, u"td"_q, u"ii"_q,
++		u"stats"_q, u"ii"_q,
 +	};
 +	return pending.contains(cmd);
++}
++
++// ---- Interactive games: state lives in memory, answers are typed as commands.
++
++struct QuizItem {
++	QString question;
++	QStringList options;
++	int correct;
++};
++
++inline const QList<QuizItem> kQuiz = {
++	{ u"Столица Австралии?"_q, { u"Сидней"_q, u"Канберра"_q, u"Мельбурн"_q }, 1 },
++	{ u"Сколько планет в Солнечной системе?"_q, { u"8"_q, u"9"_q, u"7"_q }, 0 },
++	{ u"Самый большой океан?"_q, { u"Атлантический"_q, u"Индийский"_q, u"Тихий"_q }, 2 },
++	{ u"Кто написал «Войну и мир»?"_q, { u"Толстой"_q, u"Достоевский"_q, u"Чехов"_q }, 0 },
++	{ u"Химический символ золота?"_q, { u"Ag"_q, u"Au"_q, u"Gd"_q }, 1 },
++	{ u"Сколько секунд в часе?"_q, { u"3600"_q, u"6000"_q, u"360"_q }, 0 },
++	{ u"Самая длинная река в мире?"_q, { u"Амазонка"_q, u"Волга"_q, u"Нил"_q }, 2 },
++	{ u"Год первого полёта человека в космос?"_q, { u"1957"_q, u"1961"_q, u"1969"_q }, 1 },
++	{ u"Какой газ мы выдыхаем?"_q, { u"Кислород"_q, u"Азот"_q, u"Углекислый"_q }, 2 },
++	{ u"2 в 10-й степени?"_q, { u"1024"_q, u"512"_q, u"2048"_q }, 0 },
++	{ u"Самое быстрое наземное животное?"_q, { u"Лев"_q, u"Гепард"_q, u"Антилопа"_q }, 1 },
++	{ u"Столица Канады?"_q, { u"Торонто"_q, u"Оттава"_q, u"Монреаль"_q }, 1 },
++};
++
++struct GameState {
++	int quizIndex = -1;          // active quiz question, -1 if none
++	int guessSecret = -1;        // 1..5, -1 if none
++	int hlNumber = -1;           // 1..100, -1 if none
++	QString ttt;                 // 9 cells: '.', 'X' (you), 'O' (bot); empty if none
++	QString wordchainLast;       // last word in the chain, empty if none
++	QStringList wordchainUsed;
++};
++
++inline GameState &Games() {
++	static GameState state;
++	return state;
++}
++
++inline void StopGames() {
++	Games() = GameState();
++}
++
++inline bool HasAnyGame() {
++	const auto &g = Games();
++	return g.quizIndex >= 0 || g.guessSecret >= 0 || g.hlNumber >= 0
++		|| !g.ttt.isEmpty() || !g.wordchainLast.isEmpty();
++}
++
++inline QString GamesMenu() {
++	return Header(u"🎮"_q, u"Игры"_q)
++		+ u"  .quiz — викторина, ответ: .quiz 2\n"_q
++		+ u"  .guess — угадай число 1–5, ответ: .guess 3\n"_q
++		+ u"  .hl — выше или ниже 50, ответ: .hl выше\n"_q
++		+ u"  .ttt — крестики-нолики, ход: .ttt 5\n"_q
++		+ u"  .wordchain — цепочка слов, ход: .wordchain слово\n"_q
++		+ u"  .stop — остановить текущую игру"_q;
++}
++
++// Next word must start with the last meaningful letter of the previous one.
++inline QChar LastLetter(const QString &word) {
++	for (int i = word.size() - 1; i >= 0; --i) {
++		const auto c = word[i].toLower();
++		if (c != u'ь' && c != u'ъ' && c != u'ы') {
++			return c;
++		}
++	}
++	return QChar();
++}
++
++inline const QStringList kChainWords = {
++	u"арбуз"_q, u"банан"_q, u"виноград"_q, u"бублик"_q, u"дом"_q, u"ель"_q,
++	u"жук"_q, u"зонт"_q, u"изба"_q, u"кошка"_q, u"лодка"_q, u"мяч"_q,
++	u"нож"_q, u"окно"_q, u"пенал"_q, u"рыба"_q, u"сом"_q, u"тигр"_q,
++	u"уголь"_q, u"фонарь"_q, u"хлеб"_q, u"царь"_q, u"чайка"_q, u"шапка"_q,
++	u"щётка"_q, u"яблоко"_q, u"ёж"_q, u"мост"_q, u"осёл"_q, u"дерево"_q,
++	u"тарелка"_q, u"облако"_q, u"книга"_q, u"гора"_q, u"ананас"_q,
++};
++
++inline QString TttBoard(const QString &board) {
++	QString out;
++	for (int row = 0; row < 3; ++row) {
++		QStringList cells;
++		for (int col = 0; col < 3; ++col) {
++			const auto i = row * 3 + col;
++			const auto c = board[i];
++			cells << (c == u'.' ? QString::number(i + 1) : QString(c));
++		}
++		out += u"  "_q + cells.join(u"  |  "_q) + u"\n"_q;
++	}
++	return out;
++}
++
++inline char TttWinner(const QString &b) {
++	static const int lines[8][3] = {
++		{0,1,2},{3,4,5},{6,7,8},{0,3,6},{1,4,7},{2,5,8},{0,4,8},{2,4,6},
++	};
++	for (const auto &l : lines) {
++		if (b[l[0]] != u'.' && b[l[0]] == b[l[1]] && b[l[1]] == b[l[2]]) {
++			return b[l[0]].toLatin1();
++		}
++	}
++	return b.contains(u'.') ? 0 : 'D';
++}
++
++// Bot move: win if possible, else block, else center, corners, sides.
++inline int TttBotMove(const QString &b) {
++	auto tryMark = [&](QChar mark) -> int {
++		for (int i = 0; i < 9; ++i) {
++			if (b[i] != u'.') continue;
++			auto t = b;
++			t[i] = mark;
++			if (TttWinner(t) == mark.toLatin1()) return i;
++		}
++		return -1;
++	};
++	if (const auto win = tryMark(u'O'); win >= 0) return win;
++	if (const auto block = tryMark(u'X'); block >= 0) return block;
++	if (b[4] == u'.') return 4;
++	for (const int corner : { 0, 2, 6, 8 }) {
++		if (b[corner] == u'.') return corner;
++	}
++	for (int i = 0; i < 9; ++i) {
++		if (b[i] == u'.') return i;
++	}
++	return -1;
++}
++
++// Handles game commands. Returns text or nullopt if cmd is not a game command.
++inline std::optional<QString> RunGame(const QString &cmd, const QString &rest) {
++	auto &g = Games();
++	if (cmd == u"games"_q) {
++		return GamesMenu();
++	} else if (cmd == u"stop"_q) {
++		const auto had = HasAnyGame();
++		StopGames();
++		return had ? QString(u"⏹ Игра остановлена."_q)
++				   : QString(u"Сейчас нет активной игры."_q);
++	} else if (cmd == u"quiz"_q) {
++		if (g.quizIndex < 0 || rest.isEmpty()) {
++			if (g.quizIndex < 0) {
++				g.quizIndex = std::uniform_int_distribution<int>(0, kQuiz.size() - 1)(Rng());
++			}
++			const auto &q = kQuiz[g.quizIndex];
++			QString text = Header(u"🧠"_q, u"Викторина"_q) + q.question + u"\n\n"_q;
++			for (int i = 0; i < q.options.size(); ++i) {
++				text += QString::number(i + 1) + u") "_q + q.options[i] + u"\n"_q;
++			}
++			return text + u"Ответ: .quiz 1, .quiz 2 или .quiz 3"_q;
++		}
++		bool ok = false;
++		const auto answer = rest.toInt(&ok) - 1;
++		const auto &q = kQuiz[g.quizIndex];
++		if (!ok || answer < 0 || answer >= q.options.size()) {
++			return u"❌ Ответь номером варианта: .quiz 1, .quiz 2 или .quiz 3"_q;
++		}
++		const auto right = answer == q.correct;
++		const auto text = right
++			? u"✅ Верно! "_q
++			: u"❌ Неверно. Правильный ответ: "_q + q.options[q.correct] + u"\n"_q;
++		g.quizIndex = -1;
++		return Header(u"🧠"_q, u"Викторина"_q) + text;
++	} else if (cmd == u"guess"_q) {
++		if (g.guessSecret < 0) {
++			g.guessSecret = std::uniform_int_distribution<int>(1, 5)(Rng());
++			return Header(u"🎯"_q, u"Угадай число"_q)
++				+ u"Я загадал число от 1 до 5.\nОтвет: .guess 3"_q;
++		}
++		bool ok = false;
++		const auto answer = rest.toInt(&ok);
++		if (!ok || answer < 1 || answer > 5) {
++			return u"❌ Введи число от 1 до 5: .guess 3"_q;
++		}
++		const auto secret = g.guessSecret;
++		g.guessSecret = -1;
++		return Header(u"🎯"_q, u"Угадай число"_q)
++			+ (answer == secret
++				? u"🎉 Угадал!"_q
++				: u"Не угадал. Было: "_q + QString::number(secret));
++	} else if (cmd == u"hl"_q) {
++		if (g.hlNumber < 0) {
++			int n = 50;
++			while (n == 50) {
++				n = std::uniform_int_distribution<int>(1, 100)(Rng());
++			}
++			g.hlNumber = n;
++			return Header(u"📈"_q, u"Выше или ниже"_q)
++				+ u"Я загадал число от 1 до 100, оно не равно 50.\n"_q
++				+ u"Больше 50 или меньше? Ответ: .hl выше или .hl ниже"_q;
++		}
++		const auto word = rest.toLower();
++		const auto high = word == u"выше"_q || word == u"high"_q || word == u"больше"_q;
++		const auto low = word == u"ниже"_q || word == u"low"_q || word == u"меньше"_q;
++		if (!high && !low) {
++			return u"❌ Ответь: .hl выше или .hl ниже"_q;
++		}
++		const auto n = g.hlNumber;
++		const auto right = (high && n > 50) || (low && n < 50);
++		g.hlNumber = -1;
++		return Header(u"📈"_q, u"Выше или ниже"_q)
++			+ u"Число было: "_q + QString::number(n) + u"\n"_q
++			+ (right ? u"✅ Верно!"_q : u"❌ Неверно."_q);
++	} else if (cmd == u"ttt"_q) {
++		if (g.ttt.isEmpty()) {
++			g.ttt = QString(9, u'.');
++			return Header(u"❌⭕"_q, u"Крестики-нолики"_q)
++				+ TttBoard(g.ttt)
++				+ u"Ты — X. Ход: .ttt 1 … .ttt 9"_q;
++		}
++		bool ok = false;
++		const auto cell = rest.toInt(&ok) - 1;
++		if (!ok || cell < 0 || cell > 8) {
++			return u"❌ Выбери клетку от 1 до 9: .ttt 5"_q;
++		}
++		if (g.ttt[cell] != u'.') {
++			return u"❌ Клетка занята"_q;
++		}
++		g.ttt[cell] = u'X';
++		auto result = TttWinner(g.ttt);
++		if (!result) {
++			const auto botCell = TttBotMove(g.ttt);
++			if (botCell >= 0) {
++				g.ttt[botCell] = u'O';
++			}
++			result = TttWinner(g.ttt);
++		}
++		QString text = Header(u"❌⭕"_q, u"Крестики-нолики"_q) + TttBoard(g.ttt);
++		if (result == 'X') {
++			text += u"🎉 Ты победил!"_q;
++		} else if (result == 'O') {
++			text += u"🤖 Победил бот."_q;
++		} else if (result == 'D') {
++			text += u"🤝 Ничья."_q;
++		} else {
++			text += u"Твой ход: .ttt 1 … .ttt 9"_q;
++		}
++		if (result) {
++			g.ttt.clear();
++		}
++		return text;
++	} else if (cmd == u"wordchain"_q) {
++		if (g.wordchainLast.isEmpty()) {
++			const auto start = kChainWords[std::uniform_int_distribution<int>(
++				0,
++				int(kChainWords.size()) - 1)(Rng())];
++			g.wordchainLast = start;
++			g.wordchainUsed = { start };
++			return Header(u"💬"_q, u"Цепочка слов"_q)
++				+ u"Первое слово: "_q + start + u"\n"_q
++				+ u"Следующее — на букву «"_q + QString(LastLetter(start)) + u"»"_q;
++		}
++		const auto word = rest.toLower().trimmed();
++		if (word.isEmpty()) {
++			return u"❌ Напиши слово: .wordchain слово"_q;
++		}
++		const auto need = LastLetter(g.wordchainLast);
++		if (word[0] != need) {
++			return u"❌ Нужно слово на букву «"_q + QString(need) + u"»"_q;
++		}
++		if (g.wordchainUsed.contains(word)) {
++			return u"❌ Это слово уже было"_q;
++		}
++		g.wordchainUsed << word;
++		const auto botNeed = LastLetter(word);
++		QStringList options;
++		for (const auto &w : kChainWords) {
++			if (w[0] == botNeed && !g.wordchainUsed.contains(w)) {
++				options << w;
++			}
++		}
++		if (options.isEmpty()) {
++			StopGames();
++			return Header(u"💬"_q, u"Цепочка слов"_q)
++				+ u"🎉 Ты выиграл — у меня не осталось слов!"_q;
++		}
++		const auto botWord = Pick(options);
++		g.wordchainUsed << botWord;
++		g.wordchainLast = botWord;
++		return Header(u"💬"_q, u"Цепочка слов"_q)
++			+ u"Ты: "_q + word + u"\nБот: "_q + botWord + u"\n"_q
++			+ u"Следующее — на букву «"_q + QString(LastLetter(botWord)) + u"»"_q;
++	}
++	return std::nullopt;
 +}
 +
 +inline QString Help() {
@@ -428,6 +710,8 @@ index 0000000..f158f7a
 +			return Usage(u".sw текст — переключает раскладку RU/EN"_q);
 +		}
 +		return Header(u"⌨️"_q, u"Раскладка"_q) + SwitchLayout(rest);
++	} else if (const auto game = RunGame(cmd, rest)) {
++		return game;
 +	} else if (IsPendingCommand(cmd)) {
 +		return Header(u"🚧"_q, u"Команда ещё не перенесена"_q)
 +			+ u"«."_q + cmd + u"» будет добавлена в следующем обновлении мода."_q;
