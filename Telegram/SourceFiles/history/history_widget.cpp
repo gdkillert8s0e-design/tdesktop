@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/random.h"
 #include "boxes/compose_ai_box.h"
 #include "ui/boxes/confirm_box.h"
+#include "mod/mod_commands.h"
 #include "boxes/delete_messages_box.h"
 #include "boxes/send_credits_box.h"
 #include "boxes/send_gif_with_caption_box.h"
@@ -5918,6 +5919,21 @@ void HistoryWidget::send(Api::SendOptions options) {
 	} else if (const auto page = shownRichMessage()) {
 		sendRichDraft(page, options);
 		return;
+	}
+	// Mod: local commands (.help, .calc ...) are answered here and never sent.
+	if (!options.scheduled) {
+		const auto modContext = ModCommands::Context{
+			.userName = session().user()->name(),
+			.userId = session().userPeerId().value,
+			.chatId = _history->peer->id.value,
+		};
+		if (const auto result = ModCommands::Run(
+				_field->getTextWithAppliedMarkdown().text,
+				modContext)) {
+			clearFieldText();
+			controller()->show(Ui::MakeInformBox(*result));
+			return;
+		}
 	}
 	if (!options.scheduled) {
 		auto action = Api::SendAction(_history, options);
