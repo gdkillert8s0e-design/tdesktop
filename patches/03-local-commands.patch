@@ -34,10 +34,10 @@ index 41b21cc..09610a9 100644
  		action.replyTo = replyTo();
 diff --git a/Telegram/SourceFiles/mod/mod_commands.h b/Telegram/SourceFiles/mod/mod_commands.h
 new file mode 100644
-index 0000000..2d4f0ac
+index 0000000..f158f7a
 --- /dev/null
 +++ b/Telegram/SourceFiles/mod/mod_commands.h
-@@ -0,0 +1,357 @@
+@@ -0,0 +1,532 @@
 +// Local mod commands.
 +//
 +// When the user sends a message that starts with a known command (".help",
@@ -51,6 +51,8 @@ index 0000000..2d4f0ac
 +
 +#include <QtCore/QDateTime>
 +#include <QtCore/QString>
++#include <QtCore/QHash>
++#include <QtCore/QSet>
 +#include <QtCore/QStringList>
 +
 +#include <algorithm>
@@ -217,6 +219,89 @@ index 0000000..2d4f0ac
 +	int _i = 0;
 +};
 +
++inline QString Pick(const QStringList &list) {
++	return list[std::uniform_int_distribution<int>(0, int(list.size()) - 1)(Rng())];
++}
++
++inline const QStringList kBallAnswers = {
++	u"Да"_q, u"Нет"_q, u"Скорее да"_q, u"Вряд ли"_q, u"Спроси позже"_q,
++	u"Без сомнений"_q, u"Даже не думай"_q, u"Звёзды говорят — да"_q,
++	u"Шансы малы"_q, u"Определённо"_q,
++};
++inline const QStringList kFortunes = {
++	u"Сегодня всё получится."_q, u"Тебя ждёт приятный сюрприз."_q,
++	u"Лучшее решение уже рядом."_q, u"Не спеши — ответ придёт сам."_q,
++	u"Скоро услышишь хорошую новость."_q, u"Смелый шаг окупится."_q,
++};
++inline const QStringList kTruths = {
++	u"Какой навык ты хочешь освоить?"_q, u"Что тебя сейчас радует?"_q,
++	u"Твой самый странный страх?"_q, u"О чём ты мечтал в детстве?"_q,
++	u"Какую песню слушаешь чаще всего?"_q, u"Самый смешной случай за неделю?"_q,
++};
++inline const QStringList kDares = {
++	u"Сделай комплимент собеседнику."_q, u"Напиши смешной факт о себе."_q,
++	u"Отправь последнее фото из галереи."_q, u"Напиши сообщение только эмодзи."_q,
++	u"Расскажи анекдот."_q, u"Поставь смешной статус на час."_q,
++};
++inline const QStringList kSlotIcons = { u"💎"_q, u"⭐️"_q, u"👑"_q, u"⚡"_q, u"❤️"_q };
++
++inline QString MakePassword(int n) {
++	const QString alpha = u"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%&*-_?"_q;
++	for (;;) {
++		QString pw;
++		for (int i = 0; i < n; ++i) {
++			pw += alpha[std::uniform_int_distribution<int>(0, alpha.size() - 1)(Rng())];
++		}
++		bool digit = false, upper = false, lower = false;
++		for (const auto c : pw) {
++			digit = digit || c.isDigit();
++			upper = upper || c.isUpper();
++			lower = lower || c.isLower();
++		}
++		if (digit && upper && lower) {
++			return pw;
++		}
++	}
++}
++
++// RU <-> EN keyboard layout switch, like the old .sw command.
++inline QString SwitchLayout(const QString &text) {
++	static const QString ru = u"ёйцукенгшщзхъфывапролджэячсмитьбю.ЁЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮ"_q;
++	static const QString en = u"`qwertyuiop[]asdfghjkl;'zxcvbnm,./~QWERTYUIOP[]ASDFGHJKL;'ZXCVBNM,./"_q;
++	bool cyrillic = false;
++	for (const auto c : text) {
++		cyrillic = cyrillic || (c.unicode() >= 0x0400 && c.unicode() <= 0x04FF);
++	}
++	const auto &from = cyrillic ? ru : en;
++	const auto &to = cyrillic ? en : ru;
++	auto result = text;
++	for (auto &c : result) {
++		const auto index = from.indexOf(c);
++		if (index >= 0 && index < to.size()) {
++			c = to[index];
++		}
++	}
++	return result;
++}
++
++// Commands from the old bot that need network or Telegram API access.
++// They are not ported yet: the client answers with a note instead of
++// sending the command text into the chat.
++inline bool IsPendingCommand(const QString &cmd) {
++	static const QStringList pending = {
++		u"weather"_q, u"w"_q, u"погода"_q, u"rate"_q, u"курс"_q, u"crypto"_q, u"c"_q,
++		u"qr"_q, u"tr"_q, u"translate"_q, u"sum"_q, u"tldr"_q, u"remind"_q, u"r"_q,
++		u"save"_q, u"s"_q, u"emojitest"_q, u"et"_q, u"afk"_q, u"e"_q, u"edit"_q,
++		u"mute"_q, u"unmute"_q, u"del"_q, u"d"_q, u"antidel"_q, u"antidelete"_q,
++		u"antiedit"_q, u"watch"_q, u"games"_q, u"game"_q, u"quiz"_q, u"guess"_q,
++		u"hl"_q, u"duel"_q, u"ttt"_q, u"poll"_q, u"reaction"_q, u"react"_q,
++		u"wordchain"_q, u"countdown"_q, u"cd"_q, u"clean"_q, u"randomuser"_q,
++		u"quote"_q, u"q"_q, u"cspam"_q, u"dspam"_q, u"info"_q, u"admin"_q,
++		u"stats"_q, u"rps"_q, u"8ball"_q, u"truth"_q, u"td"_q, u"ii"_q,
++	};
++	return pending.contains(cmd);
++}
++
 +inline QString Help() {
 +	return Header(u"✨"_q, u"Команды мода"_q)
 +		+ u"\n"_q
@@ -240,7 +325,15 @@ index 0000000..2d4f0ac
 +		+ u"  .lower текст — нижний регистр\n"_q
 +		+ u"  .reverse текст — наоборот\n"_q
 +		+ u"  .chars текст — количество символов\n"_q
-+		+ u"  .words текст — количество слов и символов"_q;
++		+ u"  .words текст — количество слов и символов\n"_q
++		+ u"  .sw текст — переключить раскладку RU/EN\n\n"_q
++		+ u"🎮 Игры\n"_q
++		+ u"  .pass [длина] — случайный пароль\n"_q
++		+ u"  .8ball вопрос — шар судьбы\n"_q
++		+ u"  .rps камень|ножницы|бумага — камень, ножницы, бумага\n"_q
++		+ u"  .slots — слоты\n"_q
++		+ u"  .truth — правда или действие\n"_q
++		+ u"  .fortune — предсказание"_q;
 +}
 +
 +} // namespace details
@@ -256,6 +349,88 @@ index 0000000..2d4f0ac
 +	QString rest;
 +	if (!SplitCommand(text, &cmd, &rest)) {
 +		return std::nullopt;
++	}
++
++	// Aliases from the old bot.
++	static const QHash<QString, QString> aliases = {
++		{ u"h"_q, u"help"_q }, { u"menu"_q, u"help"_q }, { u"start"_q, u"help"_q },
++		{ u"helpme"_q, u"help"_q }, { u"now"_q, u"time"_q }, { u"dice"_q, u"roll"_q },
++		{ u"p"_q, u"percent"_q }, { u"conv"_q, u"convert"_q }, { u"rev"_q, u"reverse"_q },
++		{ u"wc"_q, u"words"_q }, { u"password"_q, u"pass"_q }, { u"sw"_q, u"switch"_q },
++		{ u"fortune"_q, u"fortune"_q },
++	};
++	if (const auto it = aliases.constFind(cmd); it != aliases.constEnd()) {
++		cmd = it.value();
++	}
++
++	if (cmd == u"pass"_q) {
++		bool ok = false;
++		int n = rest.isEmpty() ? 16 : rest.toInt(&ok);
++		if (!rest.isEmpty() && !ok) {
++			n = 16;
++		}
++		n = std::clamp(n, 6, 64);
++		return Header(u"🔒"_q, u"Пароль ("_q + QString::number(n) + u")"_q)
++			+ MakePassword(n);
++	} else if (cmd == u"8ball"_q) {
++		return Header(u"🪐"_q, u"Шар судьбы"_q)
++			+ (rest.isEmpty() ? QString() : u"Вопрос: "_q + rest + u"\n\n"_q)
++			+ Pick(kBallAnswers);
++	} else if (cmd == u"fortune"_q) {
++		return Header(u"✨"_q, u"Предсказание"_q) + Pick(kFortunes);
++	} else if (cmd == u"truth"_q) {
++		const auto truth = std::uniform_int_distribution<int>(0, 1)(Rng()) == 0;
++		return Header(u"🎭"_q, u"Правда или действие"_q)
++			+ (truth ? u"Правда: "_q + Pick(kTruths)
++					 : u"Действие: "_q + Pick(kDares));
++	} else if (cmd == u"slots"_q) {
++		QStringList reels;
++		for (int i = 0; i < 3; ++i) {
++			reels << Pick(kSlotIcons);
++		}
++		const auto unique = QSet<QString>(reels.begin(), reels.end()).size();
++		const auto result = (unique == 1)
++			? u"🎉 Джекпот!"_q
++			: (unique == 2 ? u"✅ Почти! Два из трёх"_q : u"Не повезло"_q);
++		return Header(u"🎰"_q, u"Слоты"_q)
++			+ reels.join(u"  "_q) + u"\n\n"_q + result;
++	} else if (cmd == u"rps"_q) {
++		const auto arg = rest.toLower();
++		struct Move { QString name; QString icon; QString beats; };
++		const QHash<QString, Move> moves = {
++			{ u"rock"_q, { u"Камень"_q, u"✊"_q, u"scissors"_q } },
++			{ u"scissors"_q, { u"Ножницы"_q, u"✂️"_q, u"paper"_q } },
++			{ u"paper"_q, { u"Бумага"_q, u"📄"_q, u"rock"_q } },
++		};
++		static const QHash<QString, QString> words = {
++			{ u"камень"_q, u"rock"_q }, { u"ножницы"_q, u"scissors"_q },
++			{ u"бумага"_q, u"paper"_q }, { u"rock"_q, u"rock"_q },
++			{ u"scissors"_q, u"scissors"_q }, { u"paper"_q, u"paper"_q },
++		};
++		const auto key = words.value(arg);
++		if (key.isEmpty()) {
++			return Usage(u".rps камень|ножницы|бумага"_q);
++		}
++		const auto botKey = moves.keys()[std::uniform_int_distribution<int>(
++			0,
++			int(moves.size()) - 1)(Rng())];
++		const auto &me = moves[key];
++		const auto &bot = moves[botKey];
++		const auto result = (key == botKey)
++			? u"Ничья"_q
++			: (me.beats == botKey ? u"Победа"_q : u"Проигрыш"_q);
++		return Header(u"🎮"_q, u"Камень, ножницы, бумага"_q)
++			+ u"Ты: "_q + me.icon + u" "_q + me.name + u"\n"_q
++			+ u"Бот: "_q + bot.icon + u" "_q + bot.name + u"\n\n"_q
++			+ result;
++	} else if (cmd == u"switch"_q) {
++		if (rest.isEmpty()) {
++			return Usage(u".sw текст — переключает раскладку RU/EN"_q);
++		}
++		return Header(u"⌨️"_q, u"Раскладка"_q) + SwitchLayout(rest);
++	} else if (IsPendingCommand(cmd)) {
++		return Header(u"🚧"_q, u"Команда ещё не перенесена"_q)
++			+ u"«."_q + cmd + u"» будет добавлена в следующем обновлении мода."_q;
 +	}
 +
 +	if (cmd == u"help"_q || cmd == u"h"_q) {
