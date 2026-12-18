@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include "base/basic_types.h"
+
 #include <QtCore/QDateTime>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
@@ -34,6 +36,10 @@ inline QString Header(const QString &icon, const QString &title) {
 
 inline QString Usage(const QString &text) {
 	return u"❌ Использование: "_q + text;
+}
+
+inline double ParseNumber(const QString &text, bool *ok) {
+	return QString(text).replace(u',', u'.').toDouble(ok);
 }
 
 // Splits ".cmd rest of line" into "cmd" (lowercase, without the dot) and "rest".
@@ -194,7 +200,7 @@ inline QString Help() {
 		+ u"  .lower текст — нижний регистр\n"_q
 		+ u"  .reverse текст — наоборот\n"_q
 		+ u"  .chars текст — количество символов\n"_q
-		+ u"  .words текст — количество слов и символов";
+		+ u"  .words текст — количество слов и символов"_q;
 }
 
 } // namespace details
@@ -270,8 +276,8 @@ inline QString Help() {
 		}
 		bool ok1 = false;
 		bool ok2 = false;
-		const auto number = args[0].replace(u',', u'.').toDouble(&ok1);
-		const auto percent = args[1].replace(u',', u'.').toDouble(&ok2);
+		const auto number = ParseNumber(args[0], &ok1);
+		const auto percent = ParseNumber(args[1], &ok2);
 		if (!ok1 || !ok2) {
 			return u"❌ Введи два числа"_q;
 		}
@@ -284,7 +290,7 @@ inline QString Help() {
 			return Usage(u".convert число единица\nПример: .convert 5 km"_q);
 		}
 		bool ok = false;
-		const auto value = args[0].replace(u',', u'.').toDouble(&ok);
+		const auto value = ParseNumber(args[0], &ok);
 		if (!ok) {
 			return u"❌ Первый аргумент должен быть числом"_q;
 		}
