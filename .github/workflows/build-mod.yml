@@ -130,17 +130,20 @@ jobs:
           restore-keys: ${{ runner.OS }}-x64-libs-mod-
 
       - name: Libraries.
+        shell: cmd
+        run: |
+          %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat skip-release silent > %RUNNER_TEMP%\prepare.log 2>&1
+
+      - name: Report Libraries error.
+        if: failure()
         shell: bash
         run: |
-          set +e
           LOG="${{ runner.temp }}/prepare.log"
-          cmd //c "$TBUILD\\$REPO_NAME\\Telegram\\build\\prepare\\win.bat" skip-release silent > "$LOG" 2>&1
-          RC=$?
-          echo "prepare exit code: $RC"
-          if [ "$RC" -ne 0 ]; then
-            TAIL=$(tail -c 3500 "$LOG" | tr '\r' ' ' | tr '\n' '|')
-            echo "::error::Libraries failed (exit $RC): $TAIL"
-            exit 1
+          if [ -f "$LOG" ]; then
+            TAIL=$(tail -c 3000 "$LOG" | tr '\r' ' ' | tr '\n' '|')
+            echo "::error::Libraries failed: $TAIL"
+          else
+            echo "::error::Libraries failed, no log found"
           fi
 
       - name: Upload prepare log.
