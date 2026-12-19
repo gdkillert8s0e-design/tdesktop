@@ -119,6 +119,24 @@ jobs:
           key: ${{ runner.OS }}-${{ runner.arch }}-third-party-${{ env.CACHE_KEY }}
           restore-keys: ${{ runner.OS }}-${{ runner.arch }}-third-party-
 
+      - name: Unpin yanked serde in wallet-engine.
+        shell: bash
+        run: |
+          P="$TBUILD/$REPO_NAME/Telegram/build/prepare/prepare.py"
+          python3 - "$P" <<'PY'
+          import sys
+          path = sys.argv[1]
+          s = open(path, encoding='utf-8').read()
+          anchor = '    git apply ../patches/wallet-engine.patch\n'
+          assert s.count(anchor) == 1, s.count(anchor)
+          fix = ('    powershell -NoProfile -Command "Get-ChildItem -Recurse -Filter Cargo.toml | '
+                 'ForEach-Object { (Get-Content $_.FullName) -replace \'=1.0.229\',\'=1.0.230\' | '
+                 'Set-Content $_.FullName }"\n')
+          s = s.replace(anchor, anchor + fix, 1)
+          open(path, 'w', encoding='utf-8').write(s)
+          print('prepare.py patched for serde 1.0.230')
+          PY
+
       - name: Libraries cache.
         id: cache-libs
         uses: actions/cache@v4
@@ -126,8 +144,8 @@ jobs:
           path: |
             ${{ env.LibrariesPath }}\*
             !${{ env.LibrariesPath }}\cache_keys
-          key: ${{ runner.OS }}-x64-libs-mod-${{ env.CACHE_KEY }}
-          restore-keys: ${{ runner.OS }}-x64-libs-mod-
+          key: ${{ runner.OS }}-x64-libs-mod-v2-${{ env.CACHE_KEY }}
+          restore-keys: ${{ runner.OS }}-x64-libs-mod-v2-
 
       - name: Libraries.
         shell: cmd
