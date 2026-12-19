@@ -131,7 +131,20 @@ jobs:
 
       - name: Libraries.
         run: |
-          %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat skip-release silent
+          %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat skip-release silent > %RUNNER_TEMP%\prepare.log 2>&1
+          if errorlevel 1 (
+            powershell -NoProfile -Command "$t = (Get-Content -Path $env:RUNNER_TEMP\prepare.log -Tail 70 | Out-String) -replace '\r?\n', ' | '; if ($t.Length -gt 3500) { $t = $t.Substring($t.Length - 3500) }; Write-Output ('::error::Libraries failed: ' + $t)"
+            exit /b 1
+          )
+
+      - name: Upload prepare log.
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prepare-log
+          path: ${{ env.RUNNER_TEMP }}\prepare.log
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Free up some disk space.
         shell: bash
