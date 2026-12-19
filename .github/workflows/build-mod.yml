@@ -130,20 +130,26 @@ jobs:
           restore-keys: ${{ runner.OS }}-x64-libs-mod-
 
       - name: Libraries.
+        shell: bash
         run: |
-          %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat skip-release silent > %RUNNER_TEMP%\prepare.log 2>&1
-          if errorlevel 1 (
-            powershell -NoProfile -Command "$t = (Get-Content -Path $env:RUNNER_TEMP\prepare.log -Tail 70 | Out-String) -replace '\r?\n', ' | '; if ($t.Length -gt 3500) { $t = $t.Substring($t.Length - 3500) }; Write-Output ('::error::Libraries failed: ' + $t)"
-            exit /b 1
-          )
+          set +e
+          LOG="${{ runner.temp }}/prepare.log"
+          cmd //c "$TBUILD\\$REPO_NAME\\Telegram\\build\\prepare\\win.bat" skip-release silent > "$LOG" 2>&1
+          RC=$?
+          echo "prepare exit code: $RC"
+          if [ "$RC" -ne 0 ]; then
+            TAIL=$(tail -c 3500 "$LOG" | tr '\r' ' ' | tr '\n' '|')
+            echo "::error::Libraries failed (exit $RC): $TAIL"
+            exit 1
+          fi
 
       - name: Upload prepare log.
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: prepare-log
-          path: ${{ env.RUNNER_TEMP }}\prepare.log
-          if-no-files-found: ignore
+          path: ${{ runner.temp }}/prepare.log
+          if-no-files-found: warn
           retention-days: 3
 
       - name: Free up some disk space.
