@@ -123,8 +123,8 @@ jobs:
         shell: bash
         run: |
           cat > /tmp/fixline.txt <<'LINE'
-    python -c "import glob,pathlib;[pathlib.Path(f).write_text(pathlib.Path(f).read_text(encoding='utf-8').replace('=1.0.229','=1.0.230'),encoding='utf-8') for f in glob.glob('**/Cargo.toml',recursive=True)]"
-LINE
+              python -c "import glob,pathlib;[pathlib.Path(f).write_text(pathlib.Path(f).read_text(encoding='utf-8').replace('=1.0.229','=1.0.230'),encoding='utf-8') for f in glob.glob('**/Cargo.toml',recursive=True)]"
+          LINE
           P="$TBUILD/$REPO_NAME/Telegram/build/prepare/prepare.py"
           python3 - "$P" <<'PY'
           import sys
