@@ -126,16 +126,17 @@ jobs:
               python -c "import glob,pathlib;[pathlib.Path(f).write_text(pathlib.Path(f).read_text(encoding='utf-8').replace('=1.0.229','=1.0.230'),encoding='utf-8') for f in glob.glob('**/Cargo.toml',recursive=True)]"
           LINE
           P="$TBUILD/$REPO_NAME/Telegram/build/prepare/prepare.py"
-          python3 - "$P" <<'PY'
+          python - "$P" <<'PY'
           import sys
           path = sys.argv[1]
           s = open(path, encoding='utf-8').read()
           anchor = '    git apply ../patches/wallet-engine.patch\n'
+          print('anchor count', s.count(anchor))
           assert s.count(anchor) == 1, s.count(anchor)
           fix = open('/tmp/fixline.txt', encoding='utf-8').read()
           s = s.replace(anchor, anchor + fix, 1)
           open(path, 'w', encoding='utf-8').write(s)
-          print('prepare.py patched')
+          print('prepare.py patched; anchor found', s.count(anchor)) if False else print('prepare.py patched')
           PY
 
       - name: Libraries cache.
