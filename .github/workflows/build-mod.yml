@@ -41,7 +41,9 @@ jobs:
       - name: Get mod patches from this repo.
         uses: actions/checkout@v4
         with:
-          sparse-checkout: patches
+          sparse-checkout: |
+            patches
+            scripts
           path: mod-src
 
       - name: Apply mod patches.
@@ -122,22 +124,14 @@ jobs:
       - name: Unpin yanked serde in wallet-engine.
         shell: bash
         run: |
-          cat > /tmp/fixline.txt <<'LINE'
-              python -c "import glob,pathlib;[pathlib.Path(f).write_text(pathlib.Path(f).read_text(encoding='utf-8').replace('=1.0.229','=1.0.230'),encoding='utf-8') for f in glob.glob('**/Cargo.toml',recursive=True)]"
-          LINE
-          P="$TBUILD/$REPO_NAME/Telegram/build/prepare/prepare.py"
-          python - "$P" <<'PY'
-          import sys
-          path = sys.argv[1]
-          s = open(path, encoding='utf-8').read()
-          anchor = '    git apply ../patches/wallet-engine.patch\n'
-          print('anchor count', s.count(anchor))
-          assert s.count(anchor) == 1, s.count(anchor)
-          fix = open('/tmp/fixline.txt', encoding='utf-8').read()
-          s = s.replace(anchor, anchor + fix, 1)
-          open(path, 'w', encoding='utf-8').write(s)
-          print('prepare.py patched; anchor found', s.count(anchor)) if False else print('prepare.py patched')
-          PY
+          set +e
+          python "$GITHUB_WORKSPACE/mod-src/scripts/unpin_serde.py" "$TBUILD/$REPO_NAME/Telegram/build/prepare/prepare.py" > "$RUNNER_TEMP/unpin.log" 2>&1
+          RC=$?
+          cat "$RUNNER_TEMP/unpin.log"
+          if [ "$RC" -ne 0 ]; then
+            echo "::error::unpin_serde failed (exit $RC): $(tail -c 1500 "$RUNNER_TEMP/unpin.log" | tr '\r' ' ' | tr '\n' '|')"
+            exit 1
+          fi
 
       - name: Libraries cache.
         id: cache-libs
@@ -146,8 +140,8 @@ jobs:
           path: |
             ${{ env.LibrariesPath }}\*
             !${{ env.LibrariesPath }}\cache_keys
-          key: ${{ runner.OS }}-x64-libs-mod-v3-${{ env.CACHE_KEY }}
-          restore-keys: ${{ runner.OS }}-x64-libs-mod-v3-
+          key: ${{ runner.OS }}-x64-libs-mod-v4-${{ env.CACHE_KEY }}
+          restore-keys: ${{ runner.OS }}-x64-libs-mod-v4-
 
       - name: Libraries.
         shell: cmd
