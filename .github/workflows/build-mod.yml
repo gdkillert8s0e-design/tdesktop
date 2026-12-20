@@ -122,6 +122,9 @@ jobs:
       - name: Unpin yanked serde in wallet-engine.
         shell: bash
         run: |
+          cat > /tmp/fixline.txt <<'LINE'
+    python -c "import glob,pathlib;[pathlib.Path(f).write_text(pathlib.Path(f).read_text(encoding='utf-8').replace('=1.0.229','=1.0.230'),encoding='utf-8') for f in glob.glob('**/Cargo.toml',recursive=True)]"
+LINE
           P="$TBUILD/$REPO_NAME/Telegram/build/prepare/prepare.py"
           python3 - "$P" <<'PY'
           import sys
@@ -129,12 +132,10 @@ jobs:
           s = open(path, encoding='utf-8').read()
           anchor = '    git apply ../patches/wallet-engine.patch\n'
           assert s.count(anchor) == 1, s.count(anchor)
-          fix = ('    powershell -NoProfile -Command "Get-ChildItem -Recurse -Filter Cargo.toml | '
-                 'ForEach-Object { (Get-Content $_.FullName) -replace \'=1.0.229\',\'=1.0.230\' | '
-                 'Set-Content $_.FullName }"\n')
+          fix = open('/tmp/fixline.txt', encoding='utf-8').read()
           s = s.replace(anchor, anchor + fix, 1)
           open(path, 'w', encoding='utf-8').write(s)
-          print('prepare.py patched for serde 1.0.230')
+          print('prepare.py patched')
           PY
 
       - name: Libraries cache.
@@ -144,8 +145,8 @@ jobs:
           path: |
             ${{ env.LibrariesPath }}\*
             !${{ env.LibrariesPath }}\cache_keys
-          key: ${{ runner.OS }}-x64-libs-mod-v2-${{ env.CACHE_KEY }}
-          restore-keys: ${{ runner.OS }}-x64-libs-mod-v2-
+          key: ${{ runner.OS }}-x64-libs-mod-v3-${{ env.CACHE_KEY }}
+          restore-keys: ${{ runner.OS }}-x64-libs-mod-v3-
 
       - name: Libraries.
         shell: cmd
