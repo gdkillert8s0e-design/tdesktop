@@ -217,5 +217,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Telegram-Desktop-v7.3.5-mod
-          path: tdesktop/out/Debug/Telegram.exe
+          path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}\out\Debug\Telegram.exe
           retention-days: 3
