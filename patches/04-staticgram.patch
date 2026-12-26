@@ -1,0 +1,2137 @@
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 8dd38f59e4..10fb692f22 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -1964,6 +1964,8 @@ PRIVATE
+     settings/sections/settings_local_storage.cpp
+     settings/sections/settings_local_storage.h
+     settings/sections/settings_main.cpp
++    settings/sections/settings_staticgram.cpp
++    settings/sections/settings_staticgram.h
+     settings/sections/settings_main.h
+     settings/settings_recent_searches.cpp
+     settings/settings_recent_searches.h
+diff --git a/Telegram/SourceFiles/api/api_send_progress.cpp b/Telegram/SourceFiles/api/api_send_progress.cpp
+index 206520e201..2a2c25a3d8 100644
+--- a/Telegram/SourceFiles/api/api_send_progress.cpp
++++ b/Telegram/SourceFiles/api/api_send_progress.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "api/api_send_progress.h"
+ 
+ #include "main/main_session.h"
++#include "mod/mod_settings.h"
+ #include "history/history.h"
+ #include "data/data_peer.h"
+ #include "data/data_user.h"
+@@ -65,6 +66,9 @@ void SendProgressManager::update(
+ 		SendProgressType type,
+ 		int progress) {
+ 	const auto peer = history->peer;
++	if (Mod::HideTyping() && type == SendProgressType::Typing) {
++		return;
++	}
+ 	if (peer->isSelf()
+ 		|| (peer->isChannel()
+ 			&& !peer->isMegagroup()
+diff --git a/Telegram/SourceFiles/api/api_updates.cpp b/Telegram/SourceFiles/api/api_updates.cpp
+index f7713de838..8cf4ff5e47 100644
+--- a/Telegram/SourceFiles/api/api_updates.cpp
++++ b/Telegram/SourceFiles/api/api_updates.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "api/api_updates.h"
+ 
+ #include "api/api_authorizations.h"
++#include "mod/mod_settings.h"
+ #include "api/api_user_names.h"
+ #include "api/api_chat_participants.h"
+ #include "api/api_global_privacy.h"
+@@ -999,7 +1000,8 @@ void Updates::updateOnline(crl::time lastNonIdleTime, bool gotOtherOffline) {
+ 	});
+ 
+ 	const auto &config = _session->serverConfig();
+-	bool isOnline = Core::App().hasActiveWindow(&session());
++	bool isOnline = Core::App().hasActiveWindow(&session())
++		&& !Mod::HideOnline();
+ 	int updateIn = config.onlineUpdatePeriod;
+ 	Assert(updateIn >= 0);
+ 	if (isOnline) {
+@@ -1101,6 +1103,9 @@ void Updates::handleSendActionUpdate(
+ 	if (!history) {
+ 		return;
+ 	}
++	if (Mod::HideOthersTyping() || Mod::NoChatEffects()) {
++		return;
++	}
+ 	const auto peer = history->peer;
+ 	const auto from = (fromId == session().userPeerId())
+ 		? session().user().get()
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index b4df3c10e0..5b86a11226 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "apiwrap.h"
+ 
+ #include "api/api_authorizations.h"
++#include "mod/mod_settings.h"
+ #include "api/api_attached_stickers.h"
+ #include "api/api_blocked_peers.h"
+ #include "api/api_chat_invite.h"
+@@ -1476,24 +1477,28 @@ void ApiWrap::markContentsRead(
+ 			markedIds.push_back(MTP_int(item->id));
+ 		}
+ 	}
+-	if (!markedIds.isEmpty()) {
++	if (!markedIds.isEmpty() && !Mod::Ghost()) {
+ 		request(MTPmessages_ReadMessageContents(
+ 			MTP_vector<MTPint>(markedIds)
+ 		)).done([=](const MTPmessages_AffectedMessages &result) {
+ 			applyAffectedMessages(result);
+ 		}).send();
+ 	}
+-	for (const auto &channelIds : channelMarkedIds) {
+-		request(MTPchannels_ReadMessageContents(
+-			channelIds.first->inputChannel(),
+-			MTP_vector<MTPint>(channelIds.second)
+-		)).send();
++	if (!Mod::Ghost()) {
++		for (const auto &channelIds : channelMarkedIds) {
++			request(MTPchannels_ReadMessageContents(
++				channelIds.first->inputChannel(),
++				MTP_vector<MTPint>(channelIds.second)
++			)).send();
++		}
+ 	}
+ }
+ 
+ void ApiWrap::markContentsRead(not_null<HistoryItem*> item) {
+ 	if (!item->markContentsRead(true) || !item->isRegular()) {
+ 		return;
++	} else if (Mod::Ghost()) {
++		return;
+ 	}
+ 	const auto ids = MTP_vector<MTPint>(1, MTP_int(item->id));
+ 	if (const auto channel = item->history()->peer->asChannel()) {
+@@ -4756,6 +4761,13 @@ void ApiWrap::sendMessage(
+ 	const auto peer = history->peer;
+ 	const auto &textWithTags = message.textWithTags;
+ 
++	if (Mod::SilentSend()) {
++		message.action.options.silent = true;
++	}
++	if (const auto ttl = Mod::SelfDestruct(); ttl > 0) {
++		message.action.options.ttlSeconds = ttl;
++	}
++
+ 	auto action = message.action;
+ 	action.generateLocal = true;
+ 	sendAction(action);
+diff --git a/Telegram/SourceFiles/chat_helpers/emoji_interactions.cpp b/Telegram/SourceFiles/chat_helpers/emoji_interactions.cpp
+index df4816a79f..2a665f0bfa 100644
+--- a/Telegram/SourceFiles/chat_helpers/emoji_interactions.cpp
++++ b/Telegram/SourceFiles/chat_helpers/emoji_interactions.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "chat_helpers/emoji_interactions.h"
+ 
+ #include "chat_helpers/stickers_emoji_pack.h"
++#include "mod/mod_settings.h"
+ #include "history/history_item.h"
+ #include "history/history.h"
+ #include "history/view/history_view_element.h"
+@@ -130,6 +131,9 @@ void EmojiInteractions::startAutoplay(
+ 	if (!item->isRegular() || !item->history()->peer->isUser()) {
+ 		return;
+ 	}
++	if (Mod::NoEmojiEffects()) {
++		return;
++	}
+ 	const auto &pack = _session->emojiStickersPack();
+ 	const auto emoticon = item->originalText().text;
+ 	const auto emoji = pack.chooseInteractionEmoji(emoticon);
+@@ -169,6 +173,9 @@ void EmojiInteractions::startIncoming(
+ 	if (!peer->isUser() || bunch.interactions.empty()) {
+ 		return;
+ 	}
++	if (Mod::NoEmojiEffects()) {
++		return;
++	}
+ 	const auto item = _session->data().message(peer->id, messageId);
+ 	if (!item || !item->isRegular()) {
+ 		return;
+diff --git a/Telegram/SourceFiles/chat_helpers/stickers_emoji_pack.cpp b/Telegram/SourceFiles/chat_helpers/stickers_emoji_pack.cpp
+index 46551b5f3b..1786cd4dfc 100644
+--- a/Telegram/SourceFiles/chat_helpers/stickers_emoji_pack.cpp
++++ b/Telegram/SourceFiles/chat_helpers/stickers_emoji_pack.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "chat_helpers/stickers_emoji_pack.h"
+ 
+ #include "chat_helpers/stickers_emoji_image_loader.h"
++#include "mod/mod_settings.h"
+ #include "history/view/history_view_element.h"
+ #include "history/history_item.h"
+ #include "history/history.h"
+@@ -157,6 +158,9 @@ void EmojiPack::remove(not_null<const ViewElement*> view) {
+ auto EmojiPack::stickerForEmoji(EmojiPtr emoji) -> Sticker {
+ 	Expects(emoji != nullptr);
+ 
++	if (Mod::PlainEmoji()) {
++		return {};
++	}
+ 	const auto i = _map.find(emoji);
+ 	if (i != end(_map)) {
+ 		return { i->second.get(), nullptr };
+@@ -175,6 +179,9 @@ auto EmojiPack::stickerForEmoji(EmojiPtr emoji) -> Sticker {
+ auto EmojiPack::stickerForEmoji(const IsolatedEmoji &emoji) -> Sticker {
+ 	Expects(!emoji.empty());
+ 
++	if (Mod::PlainEmoji()) {
++		return {};
++	}
+ 	if (!v::is_null(emoji.items[1])) {
+ 		return {};
+ 	} else if (const auto regular = std::get_if<EmojiPtr>(&emoji.items[0])) {
+diff --git a/Telegram/SourceFiles/data/data_histories.cpp b/Telegram/SourceFiles/data/data_histories.cpp
+index b13e9efc42..a81463cfe0 100644
+--- a/Telegram/SourceFiles/data/data_histories.cpp
++++ b/Telegram/SourceFiles/data/data_histories.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_histories.h"
+ 
+ #include "api/api_text_entities.h"
++#include "mod/mod_settings.h"
+ #include "data/business/data_shortcut_messages.h"
+ #include "data/components/ephemeral_messages.h"
+ #include "data/components/scheduled_messages.h"
+@@ -750,6 +751,13 @@ void Histories::sendReadRequest(not_null<History*> history, State &state) {
+ 	const auto tillId = state.sentReadTill = base::take(state.willReadTill);
+ 	state.willReadWhen = 0;
+ 	state.sentReadDone = false;
++	if (Mod::Ghost()) {
++		state.sentReadDone = true;
++		state.sentReadTill = 0;
++		history->validateMonoAndForumUnread(tillId);
++		sendReadRequests();
++		return;
++	}
+ 	DEBUG_LOG(("Reading: sending request now with till %1."
+ 		).arg(tillId.bare));
+ 	sendRequest(history, RequestType::ReadInbox, [=](Fn<void()> finish) {
+diff --git a/Telegram/SourceFiles/data/data_message_reactions.cpp b/Telegram/SourceFiles/data/data_message_reactions.cpp
+index 4b98ce6179..b32a76168f 100644
+--- a/Telegram/SourceFiles/data/data_message_reactions.cpp
++++ b/Telegram/SourceFiles/data/data_message_reactions.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_message_reactions.h"
+ 
+ #include "api/api_global_privacy.h"
++#include "mod/mod_settings.h"
+ #include "calls/group/calls_group_call.h"
+ #include "calls/group/calls_group_messages.h"
+ #include "chat_helpers/stickers_lottie.h"
+@@ -202,7 +203,8 @@ PossibleItemReactionsRef LookupPossibleReactions(
+ 	const auto &all = item->reactions();
+ 	const auto &allowed = PeerAllowedReactions(peer);
+ 	const auto limit = UniqueReactionsLimit(peer);
+-	const auto premiumPossible = session->premiumPossible();
++	const auto premiumPossible = session->premiumPossible()
++		|| Mod::ShowAllReactions();
+ 	const auto limited = (all.size() >= limit) && [&] {
+ 		const auto my = item->chosenReactions();
+ 		if (my.empty()) {
+@@ -329,7 +331,8 @@ PossibleItemReactionsRef LookupPossibleReactions(
+ 	const auto &full = reactions->list(Reactions::Type::Active);
+ 	const auto &top = reactions->list(Reactions::Type::Top);
+ 	const auto &recent = reactions->list(Reactions::Type::Recent);
+-	const auto premiumPossible = session->premiumPossible();
++	const auto premiumPossible = session->premiumPossible()
++		|| Mod::ShowAllReactions();
+ 	auto added = base::flat_set<ReactionId>();
+ 	result.recent.reserve(full.size());
+ 	for (const auto &reaction : ranges::views::concat(top, recent, full)) {
+diff --git a/Telegram/SourceFiles/data/data_peer_values.cpp b/Telegram/SourceFiles/data/data_peer_values.cpp
+index d43652efde..e5c92f25f2 100644
+--- a/Telegram/SourceFiles/data/data_peer_values.cpp
++++ b/Telegram/SourceFiles/data/data_peer_values.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_peer_values.h"
+ 
+ #include "lang/lang_keys.h"
++#include "mod/mod_settings.h"
+ #include "data/data_channel.h"
+ #include "data/data_chat.h"
+ #include "data/data_user.h"
+@@ -71,6 +72,9 @@ std::optional<QString> OnlineTextSpecial(not_null<UserData*> user) {
+ }
+ 
+ std::optional<QString> OnlineTextCommon(LastseenStatus status, TimeId now) {
++	if (Mod::HideOthersOnline()) {
++		return tr::lng_status_offline(tr::now);
++	}
+ 	if (status.isOnline(now)) {
+ 		return tr::lng_status_online(tr::now);
+ 	} else if (status.isLongAgo()) {
+diff --git a/Telegram/SourceFiles/data/data_premium_limits.cpp b/Telegram/SourceFiles/data/data_premium_limits.cpp
+index 01fcaea1e4..5fa388876d 100644
+--- a/Telegram/SourceFiles/data/data_premium_limits.cpp
++++ b/Telegram/SourceFiles/data/data_premium_limits.cpp
+@@ -10,6 +10,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "main/main_app_config.h"
+ #include "main/main_session.h"
+ 
++#include "mod/mod_settings.h"
++
+ namespace Data {
+ 
+ PremiumLimits::PremiumLimits(not_null<Main::Session*> session)
+@@ -61,7 +63,7 @@ int PremiumLimits::dialogFiltersPremium() const {
+ 	return appConfigLimit("dialog_filters_limit_premium", 30);
+ }
+ int PremiumLimits::dialogFiltersCurrent() const {
+-	return isPremium()
++	return (isPremium() || Mod::UnlimitFolders())
+ 		? dialogFiltersPremium()
+ 		: dialogFiltersDefault();
+ }
+diff --git a/Telegram/SourceFiles/data/data_session.cpp b/Telegram/SourceFiles/data/data_session.cpp
+index 41b9932489..39a3c1af99 100644
+--- a/Telegram/SourceFiles/data/data_session.cpp
++++ b/Telegram/SourceFiles/data/data_session.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_session.h"
+ 
+ #include "main/main_session.h"
++#include "mod/mod_settings.h"
+ #include "main/main_session_settings.h"
+ #include "main/main_app_config.h"
+ #include "apiwrap.h"
+@@ -3065,6 +3066,14 @@ void Session::updateEditedMessage(const MTPMessage &data) {
+ 	if (existing->isLocalUpdateMedia() && data.type() == mtpc_message) {
+ 		updateExistingMessage(data.c_message());
+ 	}
++	if (Mod::AntiEdit() && data.type() == mtpc_message) {
++		const auto newText = qs(data.c_message().vmessage());
++		const auto oldText = existing->originalText().text;
++		if (!newText.isEmpty() && newText != oldText) {
++			Mod::AddEdit(existing->fullId(), oldText, newText);
++			existing->setModEdited(true);
++		}
++	}
+ 	data.match([](const MTPDmessageEmpty &) {
+ 	}, [&](const MTPDmessageService &data) {
+ 		existing->applyEdition(data);
+@@ -3354,9 +3363,15 @@ void Session::processMessagesDeleted(
+ 		}
+ 	}
+ 	if (!toDestroy.empty()) {
+-		notifyItemsAboutToBeDestroyed(toDestroy);
+-		for (const auto &item : toDestroy) {
+-			item->destroy();
++		if (Mod::AntiDelete() || Mod::KeepDeletedInChat()) {
++			for (const auto &item : toDestroy) {
++				item->setModDeleted(true);
++			}
++		} else {
++			notifyItemsAboutToBeDestroyed(toDestroy);
++			for (const auto &item : toDestroy) {
++				item->destroy();
++			}
+ 		}
+ 	}
+ 	for (const auto &history : historiesToCheck) {
+@@ -3377,9 +3392,15 @@ void Session::processNonChannelMessagesDeleted(const QVector<MTPint> &data) {
+ 		}
+ 	}
+ 	if (!toDestroy.empty()) {
+-		notifyItemsAboutToBeDestroyed(toDestroy);
+-		for (const auto &item : toDestroy) {
+-			item->destroy();
++		if (Mod::AntiDelete() || Mod::KeepDeletedInChat()) {
++			for (const auto &item : toDestroy) {
++				item->setModDeleted(true);
++			}
++		} else {
++			notifyItemsAboutToBeDestroyed(toDestroy);
++			for (const auto &item : toDestroy) {
++				item->destroy();
++			}
+ 		}
+ 	}
+ 	for (const auto &history : historiesToCheck) {
+diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
+index 3cd47474e7..a50fb3bd75 100644
+--- a/Telegram/SourceFiles/history/history_item.cpp
++++ b/Telegram/SourceFiles/history/history_item.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/history_item.h"
+ 
+ #include "api/api_premium.h"
++#include "mod/mod_settings.h"
+ #include "api/api_sensitive_content.h"
+ #include "api/api_transcribes.h"
+ #include "lang/lang_keys.h"
+@@ -1947,7 +1948,7 @@ void HistoryItem::markMediaAndMentionRead() {
+ 
+ 	if (const auto selfdestruct = Get<HistoryServiceSelfDestruct>()) {
+ 		const auto at = std::get_if<TimeId>(&selfdestruct->destructAt);
+-		if (at && !*at) {
++		if (at && !*at && !Mod::ViewOnceAnytime()) {
+ 			const auto ttl = selfdestruct->timeToLive;
+ 			if (const auto seconds = std::get_if<TimeId>(&ttl)) {
+ 				armMediaDestroy(base::unixtime::now() + *seconds);
+@@ -2068,6 +2069,22 @@ void HistoryItem::setStoryInProfile(bool inProfile) {
+ 	_history->owner().notifyItemDataChange(this);
+ }
+ 
++void HistoryItem::setModDeleted(bool deleted) {
++	if (_modDeleted == deleted) {
++		return;
++	}
++	_modDeleted = deleted;
++	_history->owner().notifyItemDataChange(this);
++}
++
++void HistoryItem::setModEdited(bool edited) {
++	if (_modEdited == edited) {
++		return;
++	}
++	_modEdited = edited;
++	_history->owner().notifyItemDataChange(this);
++}
++
+ void HistoryItem::returnSavedMedia() {
+ 	if (!isEditingMedia()) {
+ 		return;
+@@ -4145,7 +4162,9 @@ bool HistoryItem::showForwardsFromSender(
+ 
+ bool HistoryItem::displayForwardedFrom() const {
+ 	if (const auto forwarded = Get<HistoryMessageForwarded>()) {
+-		if (forwarded->story) {
++		if (Mod::ShowForwardSource()) {
++			return true;
++		} else if (forwarded->story) {
+ 			return true;
+ 		} else if (showForwardsFromSender(forwarded)) {
+ 			return forwarded->savedFromHiddenSenderInfo
+diff --git a/Telegram/SourceFiles/history/history_item.h b/Telegram/SourceFiles/history/history_item.h
+index 95220aba56..bd1dbf1230 100644
+--- a/Telegram/SourceFiles/history/history_item.h
++++ b/Telegram/SourceFiles/history/history_item.h
+@@ -289,6 +289,16 @@ public:
+ 	void setIsPinned(bool isPinned);
+ 	void setStoryInProfile(bool inProfile);
+ 
++	// StaticGram mod: anti-delete / anti-edit markers.
++	[[nodiscard]] bool modDeleted() const {
++		return _modDeleted;
++	}
++	[[nodiscard]] bool modEdited() const {
++		return _modEdited;
++	}
++	void setModDeleted(bool deleted);
++	void setModEdited(bool edited);
++
+ 	// For edit media in history_message.
+ 	void returnSavedMedia();
+ 	void savePreviousMedia();
+@@ -836,6 +846,8 @@ private:
+ 	BusinessShortcutId _shortcutId = 0;
+ 	// Service-styled regular messages still accept ordinary content updates.
+ 	bool _isServiceMessage = false;
++	bool _modDeleted = false;
++	bool _modEdited = false;
+ 
+ 	MessageGroupId _groupId = MessageGroupId();
+ 	EffectId _effectId = 0;
+diff --git a/Telegram/SourceFiles/history/history_widget.cpp b/Telegram/SourceFiles/history/history_widget.cpp
+index 2aa7826208..87083451cd 100644
+--- a/Telegram/SourceFiles/history/history_widget.cpp
++++ b/Telegram/SourceFiles/history/history_widget.cpp
+@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "boxes/compose_ai_box.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "mod/mod_commands.h"
++#include "mod/mod_settings.h"
+ #include "boxes/delete_messages_box.h"
+ #include "boxes/send_credits_box.h"
+ #include "boxes/send_gif_with_caption_box.h"
+@@ -5877,7 +5878,7 @@ void HistoryWidget::send(Api::SendOptions options) {
+ 		return;
+ 	}
+ 	// Mod: local commands (.help, .calc ...) are answered here and never sent.
+-	if (!options.scheduled) {
++	if (!options.scheduled && Mod::UserBotEnabled()) {
+ 		const auto modContext = ModCommands::Context{
+ 			.userName = session().user()->name(),
+ 			.userId = session().userPeerId().value,
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_draft_options.cpp b/Telegram/SourceFiles/history/view/controls/history_view_draft_options.cpp
+index a6d40aadda..eddec027eb 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_draft_options.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_draft_options.cpp
+@@ -32,6 +32,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/history_item_helpers.h"
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
++#include "mod/mod_settings.h"
+ #include "settings/sections/settings_premium.h"
+ #include "settings/settings_common.h"
+ #include "ui/chat/chat_style.h"
+@@ -1252,7 +1253,8 @@ void DraftOptionsBox(
+ 		const auto premiumRequiredHide = HideForwardAuthorPremiumRequired(
+ 			&show->session(),
+ 			items);
+-		const auto dropCaptions = (now == Options::NoNamesAndCaptions);
++		const auto dropCaptions = (now == Options::NoNamesAndCaptions)
++			|| Mod::HideForwardCaption();
+ 
+ 		AddFilledSkip(bottom);
+ 
+diff --git a/Telegram/SourceFiles/history/view/controls/history_view_top_controls.cpp b/Telegram/SourceFiles/history/view/controls/history_view_top_controls.cpp
+index 6febf18058..0a0928ede5 100644
+--- a/Telegram/SourceFiles/history/view/controls/history_view_top_controls.cpp
++++ b/Telegram/SourceFiles/history/view/controls/history_view_top_controls.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/view/controls/history_view_top_controls.h"
+ 
+ #include "apiwrap.h"
++#include "mod/mod_settings.h"
+ #include "base/binary_guard.h"
+ #include "base/call_delayed.h"
+ #include "boxes/peers/edit_peer_requests_box.h"
+@@ -664,6 +665,9 @@ void TopControls::requestSponsoredMessageBar() {
+ 		}
+ 	};
+ 	const auto history = _history;
++	if (Mod::HideAds()) {
++		return;
++	}
+ 	_history->session().sponsoredMessages().request(
+ 		_history,
+ 		crl::guard(_wrap.get(), [=] {
+diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
+index 9971a38282..daecea353a 100644
+--- a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
+@@ -8,6 +8,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/view/history_view_bottom_info.h"
+ 
+ #include "ui/chat/message_bubble.h"
++#include "mod/mod_settings.h"
++#include "styles/style_menu_icons.h"
+ #include "ui/chat/chat_style.h"
+ #include "ui/effects/reaction_fly_animation.h"
+ #include "ui/text/custom_emoji_helper.h"
+@@ -336,6 +338,28 @@ void BottomInfo::paint(
+ 			firstLineBottom + st::historyPinTop,
+ 			outerWidth);
+ 	}
++	if (_data.flags & (Data::Flag::ModDeleted | Data::Flag::ModEdited)) {
++		const auto deleted = (_data.flags & Data::Flag::ModDeleted) != 0;
++		const auto &icon = deleted ? st::menuIconDelete : st::menuIconEdit;
++		const auto color = deleted
++			? Mod::DeleteIconColor()
++			: Mod::EditIconColor();
++		const auto ratio = style::DevicePixelRatio();
++		const auto target = st::historySilentWidth;
++		const auto scale = (target * ratio * 100) / icon.height();
++		auto image = icon.instance(color, scale, true);
++		image.setDevicePixelRatio(ratio);
++		const auto width = int(image.width() / ratio);
++		const auto height = int(image.height() / ratio);
++		right -= width + 2;
++		p.drawImage(
++			QRect(
++				right,
++				position.y() + (st::msgDateFont->height - height) / 2,
++				width,
++				height),
++			image);
++	}
+ 	if (!_views.isEmpty()) {
+ 		const auto viewsWidth = _views.maxWidth();
+ 		right -= st::historyViewsSpace + viewsWidth;
+@@ -505,7 +529,11 @@ void BottomInfo::layoutDateText() {
+ 		: edited + ((_data.flags
+ 			& (Data::Flag::ForwardedDate | Data::Flag::FullDate))
+ 		? Ui::FormatDateTimeSavedFrom(_data.date)
+-		: QLocale().toString(_data.date.time(), QLocale::ShortFormat));
++		: (Mod::SecondsInTime()
++			? QLocale().toString(_data.date.time(), u"HH:mm:ss"_q)
++			: QLocale().toString(
++				_data.date.time(),
++				QLocale::ShortFormat)));
+ 	const auto afterAuthor = prefix + date;
+ 	const auto afterAuthorWidth = st::msgDateFont->width(afterAuthor);
+ 	const auto authorWidth = st::msgDateFont->width(author);
+@@ -613,6 +641,9 @@ QSize BottomInfo::countOptimalSize() {
+ 	if (_data.flags & Data::Flag::Ephemeral) {
+ 		width += st::historyEphemeralStateWidth;
+ 	}
++	if (_data.flags & (Data::Flag::ModDeleted | Data::Flag::ModEdited)) {
++		width += st::historySilentWidth + 2;
++	}
+ 	_effectMaxWidth = countEffectMaxWidth();
+ 	width += _effectMaxWidth;
+ 	const auto dateHeight = (_data.flags & Data::Flag::Sponsored)
+@@ -715,6 +746,12 @@ BottomInfo::Data BottomInfoDataFromMessage(not_null<Message*> message) {
+ 	if (item->isSending() || item->hasFailed()) {
+ 		result.flags |= Flag::Sending;
+ 	}
++	if (item->modDeleted()) {
++		result.flags |= Flag::ModDeleted;
++	}
++	if (item->modEdited()) {
++		result.flags |= Flag::ModEdited;
++	}
+ 	if (item->isEphemeral()
+ 		&& !message->hasBubble()
+ 		&& (!message->media()
+diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.h b/Telegram/SourceFiles/history/view/history_view_bottom_info.h
+index f38195faa2..2258e20895 100644
+--- a/Telegram/SourceFiles/history/view/history_view_bottom_info.h
++++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.h
+@@ -32,7 +32,7 @@ struct TextState;
+ class BottomInfo final : public Object {
+ public:
+ 	struct Data {
+-		enum class Flag : uint16 {
++		enum class Flag : uint32 {
+ 			Edited         = 0x001,
+ 			OutLayout      = 0x002,
+ 			Sending        = 0x004,
+@@ -48,6 +48,8 @@ public:
+ 			Ephemeral      = 0x1000,
+ 			Updated        = 0x2000,
+ 			FullDate       = 0x4000,
++			ModDeleted     = 0x8000,
++			ModEdited      = 0x10000,
+ 			//Unread, // We don't want to pass and update it in Date for now.
+ 		};
+ 		friend inline constexpr bool is_flag_type(Flag) { return true; };
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 059d118094..72b839c18c 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -9,6 +9,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ #include <QtCore/QFile>
+ 
++#include "mod/mod_edits_box.h"
++#include "mod/mod_settings.h"
++
+ #include "api/api_attached_stickers.h"
+ #include "api/api_editing.h"
+ #include "api/api_global_privacy.h"
+@@ -370,6 +373,19 @@ void AddPhotoActions(
+ 		HistoryItem *item,
+ 		not_null<ListWidget*> list) {
+ 	const auto contextId = item ? item->fullId() : FullMsgId();
++	if (Mod::SavePhotos()) {
++		menu->addAction(
++			u"Сохранить в «Мои заметки»"_q,
++			[=] {
++				const auto self = photo->owner().session().user();
++				auto action = Api::SendAction(
++					photo->owner().history(self));
++				Api::SendExistingPhoto(
++					Api::MessageToSend(action),
++					photo);
++			},
++			&st::menuIconSavedMessages);
++	}
+ 	if (!list->hasCopyMediaRestriction(item)) {
+ 		menu->addAction(
+ 			tr::lng_context_save_image(tr::now),
+@@ -1483,6 +1499,21 @@ void AddTopMessageActions(
+ 	AddViewStatisticsAction(menu, request, list);
+ }
+ 
++void AddModEditsAction(
++		not_null<Ui::PopupMenu*> menu,
++		const ContextMenuRequest &request,
++		not_null<ListWidget*> list) {
++	if (!request.item
++		|| !request.selectedItems.empty()
++		|| !Mod::HasEdits(request.item->fullId())) {
++		return;
++	}
++	const auto id = request.item->fullId();
++	menu->addAction(u"Изменения"_q, crl::guard(list->controller(), [=] {
++		Mod::ShowEdits(list->controller(), id);
++	}), &st::menuIconEdit);
++}
++
+ void AddMessageActions(
+ 		not_null<Ui::PopupMenu*> menu,
+ 		const ContextMenuRequest &request,
+@@ -1492,6 +1523,7 @@ void AddMessageActions(
+ 	AddOfferAction(menu, request, list);
+ 	AddSendNowAction(menu, request, list);
+ 	AddDeleteAction(menu, request, list);
++	AddModEditsAction(menu, request, list);
+ 	AddDownloadFilesAction(menu, request, list);
+ 	AddSaveRichHtmlAction(menu, request, list);
+ 	AddReportAction(menu, request, list);
+@@ -1876,6 +1908,7 @@ void FillContextMenuItems(
+ 		|| !request.selectedText.empty();
+ 	const auto hasWhoReactedItem = item
+ 		&& Api::WhoReactedExists(item, Api::WhoReactedList::All);
++	const auto context = list->elementContext();
+ 
+ 	AddReplyToMessageAction(result, request, list);
+ 	if (item) {
+@@ -1945,7 +1978,6 @@ void FillContextMenuItems(
+ 	} else if (lnkDocument) {
+ 		AddDocumentActions(result, lnkDocument, item, list);
+ 	} else if (poll) {
+-		const auto context = list->elementContext();
+ 		AddPollActions(
+ 			result,
+ 			poll,
+@@ -2026,6 +2058,19 @@ void FillContextMenuItems(
+ 	}
+ 
+ 	AddCopyLinkAction(result, link);
++	if (item && Mod::CopyPostLink()) {
++		AddPostLinkAction(result, list->controller(), item, context);
++	}
++	if (Mod::CopyIdMenu() && item) {
++		const auto id = item->fullId();
++		result->addAction(
++			u"Копировать ID"_q,
++			[=] {
++				QGuiApplication::clipboard()->setText(
++					u"%1/%2"_q.arg(id.peer.value).arg(id.msg.bare));
++			},
++			&st::menuIconCopy);
++	}
+ 	AddMessageActions(result, request, list);
+ 
+ 	const auto wasAmount = result->actions().size();
+diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
+index d1c7966e01..1b357422be 100644
+--- a/Telegram/SourceFiles/history/view/history_view_element.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/view/history_view_element.h"
+ 
+ #include "apiwrap.h"
++#include "mod/mod_settings.h"
+ #include "api/api_transcribes.h"
+ #include "history/view/history_view_service_message.h"
+ #include "history/view/history_view_message.h"
+@@ -1772,7 +1773,7 @@ void Element::refreshMedia(Element *replacing) {
+ 			_media = std::make_unique<UnwrappedMedia>(
+ 				this,
+ 				std::move(content));
+-		} else {
++		} else if (!Mod::BigEmojiOff()) {
+ 			_media = std::make_unique<UnwrappedMedia>(
+ 				this,
+ 				std::make_unique<LargeEmoji>(this, emoji));
+diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+index 555a33ee0a..073c7b78ba 100644
+--- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/view/history_view_list_widget.h"
+ 
+ #include "history/view/history_view_about_view.h"
++#include "mod/mod_settings.h"
+ #include "base/unixtime.h"
+ #include "base/qt/qt_key_modifiers.h"
+ #include "base/qt/qt_common_adapters.h"
+@@ -4225,7 +4226,11 @@ void ListWidget::keyPressEvent(QKeyEvent *e) {
+ 		} else {
+ 			_delegate->listCancelRequest();
+ 		}
+-	} else if (e == QKeySequence::Copy
++	} else if ((e == QKeySequence::Copy
++			|| (Mod::AutoCopyText()
++				&& key == Qt::Key_C
++				&& (modifiers & Qt::ControlModifier)
++				&& (modifiers & Qt::ShiftModifier)))
+ 		&& (hasSelectedText() || hasSelectedItems())
+ 		&& !showCopyRestriction()
+ 		&& !hasCopyRestrictionForSelected()) {
+diff --git a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
+index 80383d05b0..6ec79f5e47 100644
+--- a/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
++++ b/Telegram/SourceFiles/history/view/media/history_view_gif.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/view/media/history_view_gif.h"
+ 
+ #include "apiwrap.h"
++#include "mod/mod_settings.h"
+ #include "api/api_transcribes.h"
+ #include "lang/lang_keys.h"
+ #include "mainwindow.h"
+@@ -345,7 +346,9 @@ bool Gif::canPlayInline() const {
+ 			_data,
+ 			_realParent,
+ 			maxInlineArea(),
+-			Core::App().settings().videoQuality()) != nullptr;
++			Mod::HdVideoSend()
++				? ::Media::VideoQuality{ .height = 2160 }
++				: Core::App().settings().videoQuality()) != nullptr;
+ }
+ 
+ QSize Gif::sizeForAspectRatio() const {
+@@ -587,6 +590,8 @@ bool Gif::underCursor(bool fullFeatured) const {
+ bool Gif::autoplayEnabled() const {
+ 	if (_parent->context() == Context::MediaEditor) {
+ 		return false;
++	} else if (Mod::NoGifAutoplay()) {
++		return false;
+ 	} else if (_realParent->isSponsored()) {
+ 		return true;
+ 	}
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+index 22c6d64d01..9bb8c45159 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "info/profile/info_profile_actions.h"
+ 
++#include <optional>
++#include "mod/mod_settings.h"
+ #include "api/api_blocked_peers.h"
+ #include "api/api_chat_participants.h"
+ #include "api/api_credits.h"
+@@ -1676,20 +1678,23 @@ Section DetailsFiller::makeInfo() {
+ 			});
+ 	};
+ 	if (const auto user = _peer->asUser()) {
++		const auto hidePhone = Mod::HidePhone() && !user->isSelf();
+ 		if (user->session().supportMode()) {
+ 			addInfoLineGeneric(
+ 				user->session().supportHelper().infoLabelValue(user),
+ 				user->session().supportHelper().infoTextValue(user));
+ 		}
+ 
+-		const auto phoneLine = addInfoOneLine(
+-			tr::lng_info_mobile_label(),
+-			PhoneWithSpoilerValue(user, PhoneOrHiddenValue(user)),
+-			tr::lng_profile_copy_phone(tr::now),
+-			st::infoProfileLabeledPadding,
+-			st::popupMenuWithIcons);
+-		{
+-			const auto phoneLabel = phoneLine.text;
++		const auto phoneLine = hidePhone
++			? std::nullopt
++			: std::optional(addInfoOneLine(
++				tr::lng_info_mobile_label(),
++				PhoneWithSpoilerValue(user, PhoneOrHiddenValue(user)),
++				tr::lng_profile_copy_phone(tr::now),
++				st::infoProfileLabeledPadding,
++				st::popupMenuWithIcons));
++		if (phoneLine) {
++			const auto phoneLabel = phoneLine->text;
+ 			const auto hook = [=](Ui::FlatLabel::ContextMenuRequest request) {
+ 				if (request.selection.empty()) {
+ 					const auto callback = [=] {
+@@ -1756,13 +1761,13 @@ Section DetailsFiller::makeInfo() {
+ 			Ui::DefaultShowFillPeerQrBoxCallback(show, user);
+ 			return false;
+ 		};
+-		if (user->isSelf()) {
++		if (user->isSelf() && phoneLine) {
+ 			const auto phoneQr = Ui::CreateChild<Ui::IconButton>(
+-				phoneLine.text->parentWidget(),
++				phoneLine->text->parentWidget(),
+ 				st::infoProfileLabeledButtonQr);
+ 			phoneQr->setAccessibleName(tr::lng_group_invite_context_qr(tr::now));
+-			fitLabelToButton(phoneQr, phoneLine.text, rightSkip);
+-			fitLabelToButton(phoneQr, phoneLine.subtext, rightSkip);
++			fitLabelToButton(phoneQr, phoneLine->text, rightSkip);
++			fitLabelToButton(phoneQr, phoneLine->subtext, rightSkip);
+ 			phoneQr->setClickedCallback(showQr);
+ 			UsernameValue(user, true) | rpl::on_next([=](
+ 					const TextWithEntities &username) {
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_badge.cpp b/Telegram/SourceFiles/info/profile/info_profile_badge.cpp
+index a7b8945cb8..4fd729b34c 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_badge.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_badge.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "info/profile/info_profile_badge.h"
+ 
+ #include "data/data_changes.h"
++#include "mod/mod_settings.h"
+ #include "data/data_emoji_statuses.h"
+ #include "data/data_peer.h"
+ #include "data/data_session.h"
+@@ -94,6 +95,10 @@ void Badge::setContent(Content content) {
+ 			}
+ 			return tr::lng_premium_summary_title(tr::now);
+ 		case BadgeType::Scam:
++			if (Mod::HideScamBadge()) {
++				_view->hide();
++				return QString();
++			}
+ 			return tr::lng_scam_badge(tr::now);
+ 		case BadgeType::Fake:
+ 			return tr::lng_fake_badge(tr::now);
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp b/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp
+index bd54f2b42b..438866c77b 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_status_label.cpp
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "info/profile/info_profile_status_label.h"
+ 
+ #include "data/data_changes.h"
++#include "mod/mod_settings.h"
+ #include "data/data_channel.h"
+ #include "data/data_chat.h"
+ #include "data/data_community.h"
+@@ -138,10 +139,17 @@ void StatusLabel::refresh() {
+ 		using namespace Ui::Text;
+ 		auto currentTime = base::unixtime::now();
+ 		if (auto user = _peer->asUser()) {
+-			const auto result = Data::OnlineTextFull(user, currentTime);
+-			const auto showOnline = Data::OnlineTextActive(
+-				user,
+-				currentTime);
++			const auto result = Mod::HideLastSeen()
++				? TextWithEntities{
++					.text = tr::lng_status_recently(tr::now)
++				}
++				: TextWithEntities{
++					.text = Data::OnlineTextFull(user, currentTime)
++				};
++			const auto showOnline = !Mod::HideLastSeen()
++				&& Data::OnlineTextActive(
++					user,
++					currentTime);
+ 			const auto updateIn = Data::OnlineChangeTimeout(
+ 				user,
+ 				currentTime);
+@@ -151,7 +159,7 @@ void StatusLabel::refresh() {
+ 			return MaybeHiddenPrefixed(
+ 				(showOnline && _colorized)
+ 					? Ui::Text::Colorized(result)
+-					: TextWithEntities{ .text = result },
++					: result,
+ 				hidden);
+ 		} else if (auto chat = _peer->asChat()) {
+ 			if (!chat->amIn()) {
+diff --git a/Telegram/SourceFiles/mod/mod_colors_box.h b/Telegram/SourceFiles/mod/mod_colors_box.h
+new file mode 100644
+index 0000000000..b215aa4ba3
+--- /dev/null
++++ b/Telegram/SourceFiles/mod/mod_colors_box.h
+@@ -0,0 +1,144 @@
++/*
++This file is part of Telegram Desktop,
++the official desktop application for the Telegram messaging service.
++
++For license and copyright information please follow this link:
++https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
++*/
++#pragma once
++
++#include "mod/mod_settings.h"
++
++#include "lang/lang_keys.h"
++#include "rpl/producer.h"
++#include "settings/settings_common.h"
++#include "styles/style_settings.h"
++#include "ui/layers/generic_box.h"
++#include "ui/widgets/buttons.h"
++#include "window/window_session_controller.h"
++
++#include <utility>
++#include <vector>
++
++namespace Mod {
++
++struct IconColorOption {
++	QString name;
++	QString value;
++};
++
++inline const std::vector<IconColorOption> &IconColorOptions() {
++	static const auto result = std::vector<IconColorOption>{
++		{ u"Серый"_q, u"#8a8f99"_q },
++		{ u"Белый"_q, u"#ffffff"_q },
++		{ u"Красный"_q, u"#e53935"_q },
++		{ u"Оранжевый"_q, u"#fb8c00"_q },
++		{ u"Жёлтый"_q, u"#fdd835"_q },
++		{ u"Зелёный"_q, u"#43a047"_q },
++		{ u"Синий"_q, u"#1e88e5"_q },
++		{ u"Фиолетовый"_q, u"#8e24aa"_q },
++	};
++	return result;
++}
++
++inline void ShowColorPicker(
++		not_null<Window::SessionController*> controller,
++		bool forDelete) {
++	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
++		box->setTitle(rpl::single(forDelete
++			? u"Цвет корзины"_q
++			: u"Цвет карандаша"_q));
++		for (const auto &option : IconColorOptions()) {
++			const auto value = option.value;
++			const auto button = box->addRow(
++				object_ptr<Ui::SettingsButton>(
++					box,
++					rpl::single(option.name),
++					st::settingsButton));
++			button->setClickedCallback([=] {
++				if (forDelete) {
++					SetDeleteIconColor(value);
++				} else {
++					SetEditIconColor(value);
++				}
++				box->closeBox();
++			});
++		}
++		box->addButton(tr::lng_cancel(), [=] {
++			box->closeBox();
++		});
++	}));
++}
++
++inline void ShowIconColorsBox(
++		not_null<Window::SessionController*> controller) {
++	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
++		box->setTitle(rpl::single(u"Цвет значков"_q));
++		const auto add = [&](QString title, bool forDelete) {
++			const auto button = box->addRow(
++				object_ptr<Ui::SettingsButton>(
++					box,
++					rpl::single(std::move(title)),
++					st::settingsButton));
++			button->setClickedCallback([=] {
++				box->closeBox();
++				ShowColorPicker(controller, forDelete);
++			});
++		};
++		add(u"Цвет корзины"_q, true);
++		add(u"Цвет карандаша"_q, false);
++		box->addButton(tr::lng_close(), [=] {
++			box->closeBox();
++		});
++	}));
++}
++
++inline void ShowSettingsBox(
++		not_null<Window::SessionController*> controller) {
++	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
++		box->setTitle(rpl::single(u"StaticGram"_q));
++		const auto addToggle = [&](
++				QString title,
++				bool value,
++				auto setter) {
++			const auto button = box->addRow(
++				object_ptr<Ui::SettingsButton>(
++					box,
++					rpl::single(title + (value
++						? u" — включено"_q
++						: u" — выключено"_q)),
++					st::settingsButton));
++			button->setClickedCallback([=] {
++				setter(!value);
++				box->closeBox();
++				ShowSettingsBox(controller);
++			});
++		};
++		addToggle(
++			u"Режим призрака"_q,
++			Ghost(),
++			[](bool value) { SetGhost(value); });
++		addToggle(
++			u"Анти-удаление"_q,
++			AntiDelete(),
++			[](bool value) { SetAntiDelete(value); });
++		addToggle(
++			u"Анти-правка"_q,
++			AntiEdit(),
++			[](bool value) { SetAntiEdit(value); });
++		const auto colors = box->addRow(
++			object_ptr<Ui::SettingsButton>(
++				box,
++				rpl::single(u"Цвет значков"_q),
++				st::settingsButton));
++		colors->setClickedCallback([=] {
++			box->closeBox();
++			ShowIconColorsBox(controller);
++		});
++		box->addButton(tr::lng_close(), [=] {
++			box->closeBox();
++		});
++	}));
++}
++
++} // namespace Mod
+diff --git a/Telegram/SourceFiles/mod/mod_edits_box.h b/Telegram/SourceFiles/mod/mod_edits_box.h
+new file mode 100644
+index 0000000000..46eca70c13
+--- /dev/null
++++ b/Telegram/SourceFiles/mod/mod_edits_box.h
+@@ -0,0 +1,231 @@
++/*
++This file is part of Telegram Desktop,
++the official desktop application for the Telegram messaging service.
++
++For license and copyright information please follow this link:
++https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
++*/
++#pragma once
++
++#include "mod/mod_settings.h"
++
++#include "data/data_msg_id.h"
++#include "data/data_peer.h"
++#include "data/data_session.h"
++#include "lang/lang_keys.h"
++#include "main/main_session.h"
++#include "ui/layers/generic_box.h"
++#include "ui/layers/show.h"
++#include "ui/painter.h"
++#include "ui/rp_widget.h"
++#include "ui/text/text.h"
++#include "window/window_session_controller.h"
++
++#include "styles/style_basic.h"
++#include "styles/style_boxes.h"
++#include "styles/style_chat.h"
++#include "styles/style_widgets.h"
++
++#include <QtCore/QLocale>
++#include <QtGui/QPainter>
++#include <QtGui/QResizeEvent>
++
++#include <algorithm>
++#include <utility>
++#include <vector>
++
++namespace Mod {
++namespace details {
++
++struct EditsChatEntry {
++	Ui::Text::String text;
++	QString time;
++	int textWidth = 0;
++	int width = 0;
++	int height = 0;
++	int top = 0;
++};
++
++class EditsChat final : public Ui::RpWidget {
++public:
++	static constexpr auto kPadding = 16;
++	static constexpr auto kBubblePadding = 10;
++	static constexpr auto kSkip = 8;
++	static constexpr auto kChipPadding = 10;
++	static constexpr auto kRadius = 12;
++
++	EditsChat(
++		QWidget *parent,
++		QString author,
++		QString date,
++		std::vector<std::pair<QDateTime, QString>> versions)
++	: Ui::RpWidget(parent)
++	, _author(std::move(author))
++	, _date(std::move(date)) {
++		_entries.reserve(versions.size());
++		for (const auto &version : versions) {
++			_entries.push_back(EditsChatEntry{
++				Ui::Text::String(st::messageTextStyle, version.second),
++				version.first.toString(u"HH:mm"_q),
++			});
++		}
++	}
++
++	void prepare(int width) {
++		resize(width, resizeGetHeight(width));
++	}
++
++protected:
++	void resizeEvent(QResizeEvent *e) override {
++		Ui::RpWidget::resizeEvent(e);
++		resize(width(), resizeGetHeight(width()));
++	}
++
++	int resizeGetHeight(int newWidth) override {
++		const auto maxText = std::max(
++			int(newWidth * 0.78) - kBubblePadding * 2,
++			40);
++		auto top = kPadding
++			+ st::semiboldFont->height
++			+ kSkip
++			+ dateChipHeight()
++			+ kSkip;
++		for (auto &entry : _entries) {
++			entry.textWidth = std::max(
++				std::min(entry.text.maxWidth(), maxText),
++				20);
++			entry.width = entry.textWidth + kBubblePadding * 2;
++			entry.height = entry.text.countHeight(entry.textWidth)
++				+ kBubblePadding * 2
++				+ st::msgDateFont->height;
++			entry.top = top;
++			top += entry.height + kSkip;
++		}
++		return top + kPadding;
++	}
++
++	void paintEvent(QPaintEvent *e) override {
++		Painter p(this);
++		p.setRenderHint(QPainter::Antialiasing);
++		p.fillRect(rect(), st::windowBg->c);
++
++		const auto body = width();
++		const auto headerWidth = body - 2 * kPadding;
++		p.setFont(st::semiboldFont);
++		p.setPen(st::windowFg->c);
++		p.drawText(
++			QRect(
++				kPadding,
++				kPadding,
++				headerWidth,
++				st::semiboldFont->height),
++			Qt::AlignLeft | Qt::AlignVCenter,
++			st::semiboldFont->elided(_author, headerWidth));
++
++		const auto chipHeight = dateChipHeight();
++		const auto chipWidth = st::msgDateFont->width(_date)
++			+ kChipPadding * 2;
++		const auto chipLeft = (body - chipWidth) / 2;
++		const auto chipTop = kPadding + st::semiboldFont->height + kSkip;
++		p.setPen(Qt::NoPen);
++		p.setBrush(st::windowBgOver->c);
++		p.drawRoundedRect(
++			QRect(chipLeft, chipTop, chipWidth, chipHeight),
++			chipHeight / 2.,
++			chipHeight / 2.);
++		p.setFont(st::msgDateFont);
++		p.setPen(st::windowSubTextFg->c);
++		p.drawText(
++			QRect(chipLeft, chipTop, chipWidth, chipHeight),
++			Qt::AlignCenter,
++			_date);
++
++		for (const auto &entry : _entries) {
++			const auto left = body - kPadding - entry.width;
++			const auto bubble = QRect(
++				left,
++				entry.top,
++				entry.width,
++				entry.height);
++			p.setPen(Qt::NoPen);
++			p.setBrush(st::msgOutBg->c);
++			p.drawRoundedRect(bubble, kRadius, kRadius);
++
++			p.setPen(st::historyTextOutFg->c);
++			entry.text.draw(
++				p,
++				left + kBubblePadding,
++				entry.top + kBubblePadding,
++				entry.textWidth,
++				style::al_top);
++
++			p.setFont(st::msgDateFont);
++			p.setPen(st::historyTextOutFg->c);
++			p.drawText(
++				QRect(
++					left + kBubblePadding,
++					entry.top + entry.height
++						- kBubblePadding
++						- st::msgDateFont->height,
++					entry.width - 2 * kBubblePadding,
++					st::msgDateFont->height),
++				Qt::AlignRight | Qt::AlignVCenter,
++				entry.time);
++		}
++	}
++
++private:
++	static int dateChipHeight() {
++		return st::msgDateFont->height + 8;
++	}
++
++	QString _author;
++	QString _date;
++	std::vector<EditsChatEntry> _entries;
++
++};
++
++inline void ShowEditsBox(
++		not_null<Window::SessionController*> controller,
++		FullMsgId id) {
++	const auto edits = EditsFor(id);
++	if (!edits || edits->empty()) {
++		return;
++	}
++	auto versions = std::vector<std::pair<QDateTime, QString>>();
++	versions.reserve(edits->size() + 1);
++	versions.push_back({ edits->front().time, edits->front().oldText });
++	for (const auto &record : *edits) {
++		if (versions.back().second != record.newText) {
++			versions.push_back({ record.time, record.newText });
++		}
++	}
++	const auto author = controller->session().data().peer(id.peer)->name();
++	const auto date = QLocale().toString(
++		versions.front().first.date(),
++		u"d MMMM"_q);
++
++	controller->uiShow()->show(Box([=](not_null<Ui::GenericBox*> box) {
++		box->setNoContentMargin(true);
++		auto chat = object_ptr<EditsChat>(
++			box,
++			author,
++			date,
++			versions);
++		chat->prepare(st::boxWidth);
++		box->addRow(std::move(chat));
++		box->addButton(tr::lng_close(), [=] {
++			box->closeBox();
++		});
++	}));
++}
++
++} // namespace details
++
++inline void ShowEdits(
++		not_null<Window::SessionController*> controller,
++		FullMsgId id) {
++	details::ShowEditsBox(controller, id);
++}
++
++} // namespace Mod
+diff --git a/Telegram/SourceFiles/mod/mod_settings.h b/Telegram/SourceFiles/mod/mod_settings.h
+new file mode 100644
+index 0000000000..89951d631f
+--- /dev/null
++++ b/Telegram/SourceFiles/mod/mod_settings.h
+@@ -0,0 +1,420 @@
++/*
++This file is part of Telegram Desktop,
++the official desktop application for the Telegram messaging service.
++
++For license and copyright information please follow this link:
++https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
++*/
++#pragma once
++
++#include "data/data_msg_id.h"
++#include "settings.h"
++
++#include <QtCore/QDateTime>
++#include <QtCore/QDir>
++#include <QtCore/QFile>
++#include <QtCore/QJsonDocument>
++#include <QtCore/QJsonObject>
++#include <QtGui/QColor>
++
++#include <map>
++#include <utility>
++#include <vector>
++
++// StaticGram mod layer: ghost mode, anti-delete and anti-edit.
++namespace Mod {
++
++struct EditRecord {
++	QDateTime time;
++	QString oldText;
++	QString newText;
++};
++
++struct Settings {
++	bool ghost = false;
++	bool antiDelete = false;
++	bool antiEdit = false;
++	bool silentSend = false;
++	bool hideTyping = false;
++	bool userBot = true;
++	int selfDestruct = 0;
++	QString deleteIconColor = u"#8a8f99"_q;
++	QString editIconColor = u"#8a8f99"_q;
++	bool hideAds = false;
++	bool hideOnline = false;
++	bool hideOthersTyping = false;
++	bool noEmojiEffects = false;
++	bool noGifAutoplay = false;
++	bool plainEmoji = false;
++	bool disableAnimations = false;
++	bool secondsInTime = false;
++	bool copyIdMenu = false;
++	bool hideOthersOnline = false;
++	bool hidePhone = false;
++	bool hideLastSeen = false;
++	bool copyPostLink = false;
++	bool savePhotos = false;
++	bool viewOnceAnytime = false;
++	bool keepDeletedInChat = false;
++	bool showForwardSource = false;
++	bool hideForwardCaption = false;
++	bool autoCopyText = false;
++	bool hideScamBadge = false;
++	bool unlimitFolders = false;
++	bool showAllReactions = false;
++	bool noChatEffects = false;
++	bool bigEmojiOff = false;
++	bool hdVideoSend = false;
++};
++
++inline QString SettingsFilePath() {
++	return cWorkingDir() + u"tdata/staticgram.json"_q;
++}
++
++inline Settings &Current() {
++	static auto settings = [] {
++		auto result = Settings();
++		auto file = QFile(SettingsFilePath());
++		if (file.open(QIODevice::ReadOnly)) {
++			const auto json = QJsonDocument::fromJson(file.readAll()).object();
++			result.ghost = json.value(u"ghost"_q).toBool();
++			result.antiDelete = json.value(u"antiDelete"_q).toBool();
++			result.antiEdit = json.value(u"antiEdit"_q).toBool();
++			result.silentSend = json.value(u"silentSend"_q).toBool();
++			result.hideTyping = json.value(u"hideTyping"_q).toBool();
++			if (json.contains(u"userBot"_q)) {
++				result.userBot = json.value(u"userBot"_q).toBool();
++			}
++			result.selfDestruct = json.value(u"selfDestruct"_q).toInt();
++			const auto deleteColor = json.value(u"deleteIconColor"_q).toString();
++			if (!deleteColor.isEmpty()) {
++				result.deleteIconColor = deleteColor;
++			}
++			const auto editColor = json.value(u"editIconColor"_q).toString();
++			if (!editColor.isEmpty()) {
++				result.editIconColor = editColor;
++			}
++			const auto readBool = [&](const QString &key) {
++				return json.value(key).toBool();
++			};
++			result.hideAds = readBool(u"hideAds"_q);
++			result.hideOnline = readBool(u"hideOnline"_q);
++			result.hideOthersTyping = readBool(u"hideOthersTyping"_q);
++			result.noEmojiEffects = readBool(u"noEmojiEffects"_q);
++			result.noGifAutoplay = readBool(u"noGifAutoplay"_q);
++			result.plainEmoji = readBool(u"plainEmoji"_q);
++			result.disableAnimations = readBool(u"disableAnimations"_q);
++			result.secondsInTime = readBool(u"secondsInTime"_q);
++			result.copyIdMenu = readBool(u"copyIdMenu"_q);
++			result.hideOthersOnline = readBool(u"hideOthersOnline"_q);
++			result.hidePhone = readBool(u"hidePhone"_q);
++			result.hideLastSeen = readBool(u"hideLastSeen"_q);
++			result.copyPostLink = readBool(u"copyPostLink"_q);
++			result.savePhotos = readBool(u"savePhotos"_q);
++			result.viewOnceAnytime = readBool(u"viewOnceAnytime"_q);
++			result.keepDeletedInChat = readBool(u"keepDeletedInChat"_q);
++			result.showForwardSource = readBool(u"showForwardSource"_q);
++			result.hideForwardCaption = readBool(u"hideForwardCaption"_q);
++			result.autoCopyText = readBool(u"autoCopyText"_q);
++			result.hideScamBadge = readBool(u"hideScamBadge"_q);
++			result.unlimitFolders = readBool(u"unlimitFolders"_q);
++			result.showAllReactions = readBool(u"showAllReactions"_q);
++			result.noChatEffects = readBool(u"noChatEffects"_q);
++			result.bigEmojiOff = readBool(u"bigEmojiOff"_q);
++			result.hdVideoSend = readBool(u"hdVideoSend"_q);
++		}
++		return result;
++	}();
++	return settings;
++}
++
++inline void Save() {
++	const auto &settings = Current();
++	auto json = QJsonObject();
++	json.insert(u"ghost"_q, settings.ghost);
++	json.insert(u"antiDelete"_q, settings.antiDelete);
++	json.insert(u"antiEdit"_q, settings.antiEdit);
++	json.insert(u"silentSend"_q, settings.silentSend);
++	json.insert(u"hideTyping"_q, settings.hideTyping);
++	json.insert(u"userBot"_q, settings.userBot);
++	json.insert(u"selfDestruct"_q, settings.selfDestruct);
++	json.insert(u"deleteIconColor"_q, settings.deleteIconColor);
++	json.insert(u"editIconColor"_q, settings.editIconColor);
++	json.insert(u"hideAds"_q, settings.hideAds);
++	json.insert(u"hideOnline"_q, settings.hideOnline);
++	json.insert(u"hideOthersTyping"_q, settings.hideOthersTyping);
++	json.insert(u"noEmojiEffects"_q, settings.noEmojiEffects);
++	json.insert(u"noGifAutoplay"_q, settings.noGifAutoplay);
++	json.insert(u"plainEmoji"_q, settings.plainEmoji);
++	json.insert(u"disableAnimations"_q, settings.disableAnimations);
++	json.insert(u"secondsInTime"_q, settings.secondsInTime);
++	json.insert(u"copyIdMenu"_q, settings.copyIdMenu);
++	json.insert(u"hideOthersOnline"_q, settings.hideOthersOnline);
++	json.insert(u"hidePhone"_q, settings.hidePhone);
++	json.insert(u"hideLastSeen"_q, settings.hideLastSeen);
++	json.insert(u"copyPostLink"_q, settings.copyPostLink);
++	json.insert(u"savePhotos"_q, settings.savePhotos);
++	json.insert(u"viewOnceAnytime"_q, settings.viewOnceAnytime);
++	json.insert(u"keepDeletedInChat"_q, settings.keepDeletedInChat);
++	json.insert(u"showForwardSource"_q, settings.showForwardSource);
++	json.insert(u"hideForwardCaption"_q, settings.hideForwardCaption);
++	json.insert(u"autoCopyText"_q, settings.autoCopyText);
++	json.insert(u"hideScamBadge"_q, settings.hideScamBadge);
++	json.insert(u"unlimitFolders"_q, settings.unlimitFolders);
++	json.insert(u"showAllReactions"_q, settings.showAllReactions);
++	json.insert(u"noChatEffects"_q, settings.noChatEffects);
++	json.insert(u"bigEmojiOff"_q, settings.bigEmojiOff);
++	json.insert(u"hdVideoSend"_q, settings.hdVideoSend);
++	QDir().mkpath(cWorkingDir() + u"tdata"_q);
++	auto file = QFile(SettingsFilePath());
++	if (file.open(QIODevice::WriteOnly)) {
++		file.write(QJsonDocument(json).toJson());
++	}
++}
++
++inline bool Ghost() {
++	return Current().ghost;
++}
++
++inline bool AntiDelete() {
++	return Current().antiDelete;
++}
++
++inline bool AntiEdit() {
++	return Current().antiEdit;
++}
++
++inline bool SilentSend() {
++	return Current().silentSend;
++}
++
++inline bool HideTyping() {
++	return Current().hideTyping;
++}
++
++inline bool UserBotEnabled() {
++	return Current().userBot;
++}
++
++inline int SelfDestruct() {
++	return Current().selfDestruct;
++}
++
++inline bool HideAds() {
++	return Current().hideAds;
++}
++
++inline bool HideOnline() {
++	return Current().hideOnline;
++}
++
++inline bool HideOthersTyping() {
++	return Current().hideOthersTyping;
++}
++
++inline bool NoEmojiEffects() {
++	return Current().noEmojiEffects;
++}
++
++inline bool NoGifAutoplay() {
++	return Current().noGifAutoplay;
++}
++
++inline bool PlainEmoji() {
++	return Current().plainEmoji;
++}
++
++inline bool DisableAnimations() {
++	return Current().disableAnimations;
++}
++
++inline bool SecondsInTime() {
++	return Current().secondsInTime;
++}
++
++inline bool CopyIdMenu() {
++	return Current().copyIdMenu;
++}
++
++inline bool HideOthersOnline() {
++	return Current().hideOthersOnline;
++}
++
++inline bool HidePhone() {
++	return Current().hidePhone;
++}
++
++inline bool HideLastSeen() {
++	return Current().hideLastSeen;
++}
++
++inline bool CopyPostLink() {
++	return Current().copyPostLink;
++}
++
++inline bool SavePhotos() {
++	return Current().savePhotos;
++}
++
++inline bool ViewOnceAnytime() {
++	return Current().viewOnceAnytime;
++}
++
++inline bool KeepDeletedInChat() {
++	return Current().keepDeletedInChat;
++}
++
++inline bool ShowForwardSource() {
++	return Current().showForwardSource;
++}
++
++inline bool HideForwardCaption() {
++	return Current().hideForwardCaption;
++}
++
++inline bool AutoCopyText() {
++	return Current().autoCopyText;
++}
++
++inline bool HideScamBadge() {
++	return Current().hideScamBadge;
++}
++
++inline bool UnlimitFolders() {
++	return Current().unlimitFolders;
++}
++
++inline bool ShowAllReactions() {
++	return Current().showAllReactions;
++}
++
++inline bool NoChatEffects() {
++	return Current().noChatEffects;
++}
++
++inline bool BigEmojiOff() {
++	return Current().bigEmojiOff;
++}
++
++inline bool HdVideoSend() {
++	return Current().hdVideoSend;
++}
++
++inline void SetSilentSend(bool value) {
++	Current().silentSend = value;
++	Save();
++}
++
++inline void SetHideTyping(bool value) {
++	Current().hideTyping = value;
++	Save();
++}
++
++inline void SetUserBotEnabled(bool value) {
++	Current().userBot = value;
++	Save();
++}
++
++inline void SetSelfDestruct(int value) {
++	Current().selfDestruct = value;
++	Save();
++}
++
++inline void SetGhost(bool value) {
++	Current().ghost = value;
++	Save();
++}
++
++inline void SetAntiDelete(bool value) {
++	Current().antiDelete = value;
++	Save();
++}
++
++inline void SetAntiEdit(bool value) {
++	Current().antiEdit = value;
++	Save();
++}
++
++inline void SetBool(QStringView key, bool value) {
++	auto apply = [&](auto &&member) {
++		member = value;
++		Save();
++	};
++	const auto k = key.toString();
++	if (k == u"hideAds") apply(Current().hideAds);
++	else if (k == u"hideOnline") apply(Current().hideOnline);
++	else if (k == u"hideOthersTyping") apply(Current().hideOthersTyping);
++	else if (k == u"noEmojiEffects") apply(Current().noEmojiEffects);
++	else if (k == u"noGifAutoplay") apply(Current().noGifAutoplay);
++	else if (k == u"plainEmoji") apply(Current().plainEmoji);
++	else if (k == u"disableAnimations") apply(Current().disableAnimations);
++	else if (k == u"secondsInTime") apply(Current().secondsInTime);
++	else if (k == u"copyIdMenu") apply(Current().copyIdMenu);
++	else if (k == u"hideOthersOnline") apply(Current().hideOthersOnline);
++	else if (k == u"hidePhone") apply(Current().hidePhone);
++	else if (k == u"hideLastSeen") apply(Current().hideLastSeen);
++	else if (k == u"copyPostLink") apply(Current().copyPostLink);
++	else if (k == u"savePhotos") apply(Current().savePhotos);
++	else if (k == u"viewOnceAnytime") apply(Current().viewOnceAnytime);
++	else if (k == u"keepDeletedInChat") apply(Current().keepDeletedInChat);
++	else if (k == u"showForwardSource") apply(Current().showForwardSource);
++	else if (k == u"hideForwardCaption") apply(Current().hideForwardCaption);
++	else if (k == u"autoCopyText") apply(Current().autoCopyText);
++	else if (k == u"hideScamBadge") apply(Current().hideScamBadge);
++	else if (k == u"unlimitFolders") apply(Current().unlimitFolders);
++	else if (k == u"showAllReactions") apply(Current().showAllReactions);
++	else if (k == u"noChatEffects") apply(Current().noChatEffects);
++	else if (k == u"bigEmojiOff") apply(Current().bigEmojiOff);
++	else if (k == u"hdVideoSend") apply(Current().hdVideoSend);
++}
++
++inline QColor DeleteIconColor() {
++	return QColor(Current().deleteIconColor);
++}
++
++inline QColor EditIconColor() {
++	return QColor(Current().editIconColor);
++}
++
++inline void SetDeleteIconColor(QString value) {
++	Current().deleteIconColor = std::move(value);
++	Save();
++}
++
++inline void SetEditIconColor(QString value) {
++	Current().editIconColor = std::move(value);
++	Save();
++}
++
++using EditKey = std::pair<uint64, int64>;
++
++inline EditKey EditKeyFor(FullMsgId id) {
++	return { id.peer.value, id.msg.bare };
++}
++
++inline std::map<EditKey, std::vector<EditRecord>> &EditsStorage() {
++	static auto edits = std::map<EditKey, std::vector<EditRecord>>();
++	return edits;
++}
++
++inline void AddEdit(FullMsgId id, QString oldText, QString newText) {
++	EditsStorage()[EditKeyFor(id)].push_back({
++		QDateTime::currentDateTime(),
++		std::move(oldText),
++		std::move(newText),
++	});
++}
++
++inline bool HasEdits(FullMsgId id) {
++	const auto &storage = EditsStorage();
++	const auto i = storage.find(EditKeyFor(id));
++	return (i != storage.end()) && !i->second.empty();
++}
++
++inline const std::vector<EditRecord> *EditsFor(FullMsgId id) {
++	const auto &storage = EditsStorage();
++	const auto i = storage.find(EditKeyFor(id));
++	return (i != storage.end()) ? &i->second : nullptr;
++}
++
++} // namespace Mod
+diff --git a/Telegram/SourceFiles/settings/sections/settings_main.cpp b/Telegram/SourceFiles/settings/sections/settings_main.cpp
+index b452a175cb..1f0a216aa2 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_main.cpp
++++ b/Telegram/SourceFiles/settings/sections/settings_main.cpp
+@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "settings/sections/settings_main.h"
+ 
++#include "mod/mod_colors_box.h"
++#include "settings/sections/settings_staticgram.h"
+ #include "settings/settings_common_session.h"
+ 
+ #include "api/api_cloud_password.h"
+@@ -378,6 +380,19 @@ void BuildSectionButtons(SectionBuilder &builder) {
+ 		});
+ 	}
+ 
++	builder.addSectionButton({
++		.title = rpl::single(u"StaticGram"_q),
++		.targetSection = StaticGramId(),
++		.icon = { &st::menuIconSettings, IconType::Rounded, &st::attentionButtonFg },
++		.keywords = {
++			u"staticgram"_q,
++			u"мод"_q,
++			u"призрак"_q,
++			u"анти-удаление"_q,
++			u"анти-правка"_q,
++		},
++	});
++
+ 	builder.addSectionButton({
+ 		.title = tr::lng_settings_section_notify(),
+ 		.targetSection = NotificationsId(),
+diff --git a/Telegram/SourceFiles/settings/sections/settings_staticgram.cpp b/Telegram/SourceFiles/settings/sections/settings_staticgram.cpp
+new file mode 100644
+index 0000000000..365a0d7433
+--- /dev/null
++++ b/Telegram/SourceFiles/settings/sections/settings_staticgram.cpp
+@@ -0,0 +1,322 @@
++/*
++This file is part of Telegram Desktop,
++the official desktop application for the Telegram messaging service.
++
++For license and copyright information please follow this link:
++https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
++*/
++#include "settings/sections/settings_staticgram.h"
++
++#include "lang/lang_keys.h"
++#include "mod/mod_colors_box.h"
++#include "mod/mod_settings.h"
++#include "settings/settings_common.h"
++#include "settings/settings_common_session.h"
++#include "ui/power_saving.h"
++#include "ui/rp_widget.h"
++#include "ui/vertical_list.h"
++#include "ui/widgets/buttons.h"
++#include "ui/widgets/checkbox.h"
++#include "ui/wrap/vertical_layout.h"
++#include "window/window_session_controller.h"
++
++#include <array>
++
++#include "styles/style_menu_icons.h"
++#include "styles/style_settings.h"
++
++namespace Settings {
++namespace {
++
++class StaticGram final : public Section<StaticGram> {
++public:
++	StaticGram(
++		QWidget *parent,
++		not_null<Window::SessionController*> controller);
++
++	[[nodiscard]] rpl::producer<QString> title() override;
++
++private:
++	void setupContent();
++
++};
++
++[[nodiscard]] not_null<Button*> AddToggleRow(
++		not_null<Ui::VerticalLayout*> container,
++		rpl::producer<QString> title,
++		const style::icon *icon,
++		bool checked,
++		Fn<void(bool)> changed) {
++	const auto button = AddButtonWithIcon(
++		container,
++		std::move(title),
++		st::settingsButton,
++		{ icon });
++	const auto [toggle, checkView] = AddSeparatedToggle(
++		button,
++		st::settingsButton,
++		checked);
++	const auto flip = [=] {
++		const auto value = !checkView->checked();
++		checkView->setChecked(value, anim::type::normal);
++		changed(value);
++	};
++	button->setClickedCallback(flip);
++	toggle->setClickedCallback(flip);
++	return button;
++}
++
++StaticGram::StaticGram(
++	QWidget *parent,
++	not_null<Window::SessionController*> controller)
++: Section(parent, controller) {
++	setupContent();
++}
++
++rpl::producer<QString> StaticGram::title() {
++	return rpl::single(u"StaticGram"_q);
++}
++
++void StaticGram::setupContent() {
++	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
++	const auto controller = this->controller();
++
++	Ui::AddSkip(content);
++	Ui::AddSubsectionTitle(content, rpl::single(u"Режим мода"_q));
++
++	AddToggleRow(
++		content,
++		rpl::single(u"Режим призрака"_q),
++		&st::menuIconStealth,
++		Mod::Ghost(),
++		[](bool value) { Mod::SetGhost(value); });
++	AddToggleRow(
++		content,
++		rpl::single(u"Анти-удаление"_q),
++		&st::menuIconDelete,
++		Mod::AntiDelete(),
++		[](bool value) { Mod::SetAntiDelete(value); });
++	AddToggleRow(
++		content,
++		rpl::single(u"Анти-правка"_q),
++		&st::menuIconEdit,
++		Mod::AntiEdit(),
++		[](bool value) { Mod::SetAntiEdit(value); });
++
++	Ui::AddSkip(content);
++	Ui::AddSubsectionTitle(content, rpl::single(u"Отправка"_q));
++
++	AddToggleRow(
++		content,
++		rpl::single(u"Тихие сообщения"_q),
++		&st::menuIconMute,
++		Mod::SilentSend(),
++		[](bool value) { Mod::SetSilentSend(value); });
++	AddToggleRow(
++		content,
++		rpl::single(u"Не показывать «печатает…»"_q),
++		&st::menuIconMuteFor,
++		Mod::HideTyping(),
++		[](bool value) { Mod::SetHideTyping(value); });
++
++	const auto selfDestructLabel = [](int value) {
++		return value > 0
++			? (u"Исчезают через: "_q + QString::number(value) + u" с"_q)
++			: u"Исчезающие сообщения: выкл"_q;
++	};
++	const auto seconds = content->lifetime().make_state<rpl::variable<QString>>(
++		selfDestructLabel(Mod::SelfDestruct()));
++	const auto selfDestruct = AddButtonWithIcon(
++		content,
++		seconds->value(),
++		st::settingsButton,
++		{ &st::menuIconTimer });
++	selfDestruct->setClickedCallback([=] {
++		const auto values = std::array<int, 5>{ 0, 5, 10, 30, 60 };
++		const auto current = Mod::SelfDestruct();
++		auto next = values[0];
++		for (auto i = 0; i != int(values.size()); ++i) {
++			if (values[i] == current) {
++				next = values[(i + 1) % values.size()];
++				break;
++			}
++		}
++		*seconds = selfDestructLabel(next);
++		Mod::SetSelfDestruct(next);
++	});
++
++	Ui::AddSkip(content);
++	Ui::AddSubsectionTitle(content, rpl::single(u"Пользовательский бот"_q));
++
++	AddToggleRow(
++		content,
++		rpl::single(u"Команды в чате (.spam и другие)"_q),
++		&st::menuIconBot,
++		Mod::UserBotEnabled(),
++		[](bool value) { Mod::SetUserBotEnabled(value); });
++	Ui::AddDividerText(
++		content,
++		rpl::single(u"Наберите .help в любом чате: спам, .calc, .percent, .convert, .pass, .remind, .rps, .8ball, .fortune, .slots и другие команды."_q));
++
++	Ui::AddSkip(content);
++	Ui::AddSubsectionTitle(content, rpl::single(u"Значки правок"_q));
++
++	const auto colors = AddButtonWithIcon(
++		content,
++		rpl::single(u"Цвет значков"_q),
++		st::settingsButton,
++		{ &st::menuIconPalette });
++	colors->setClickedCallback([=] {
++		Mod::ShowIconColorsBox(controller);
++	});
++
++	Ui::AddSkip(content);
++	Ui::AddSubsectionTitle(content, rpl::single(u"Возможности"_q));
++
++	const auto toggle = [](
++			not_null<Ui::VerticalLayout*> container,
++			QString title,
++			const style::icon *icon,
++			bool value,
++			QString key) {
++		AddToggleRow(
++			container,
++			rpl::single(title),
++			icon,
++			value,
++			[key](bool v) {
++				auto k = key;
++				if (!k.isEmpty()) {
++					k[0] = k[0].toLower();
++				}
++				Mod::SetBool(k, v);
++				if (k == u"disableAnimations"_q) {
++					auto flags = PowerSaving::Current();
++					if (v) {
++						flags |= PowerSaving::kAnimations;
++					} else {
++						flags &= ~PowerSaving::Flags(
++							PowerSaving::kAnimations);
++					}
++					PowerSaving::Set(flags);
++				}
++			});
++	};
++#define MOD_TOGGLE(name, title, icon) toggle( \
++	content, \
++	title, \
++	icon, \
++	Mod::name(), \
++	QString::fromUtf16(u"" #name))
++
++	Ui::AddSubsectionTitle(content, rpl::single(u"Приватность"_q));
++	MOD_TOGGLE(HideAds, u"Скрыть рекламу"_q, &st::menuIconUserHide);
++	MOD_TOGGLE(HideOnline, u"Всегда офлайн"_q, &st::menuIconStealthLocked);
++	MOD_TOGGLE(
++		HideOthersTyping,
++		u"Скрывать «печатает…» других"_q,
++		&st::menuIconMuteFor);
++	MOD_TOGGLE(
++		HideOthersOnline,
++		u"Скрывать «в сети» других"_q,
++		&st::menuIconGroupsHide);
++	MOD_TOGGLE(HidePhone, u"Скрывать телефон в профилях"_q, &st::menuIconInfo);
++	MOD_TOGGLE(
++		HideLastSeen,
++		u"Скрывать «был(а) недавно»"_q,
++		&st::menuIconMute);
++	MOD_TOGGLE(
++		HideScamBadge,
++		u"Скрывать значок «мошенник»"_q,
++		&st::menuIconAntispam);
++
++	Ui::AddSkip(content);
++	Ui::AddSubsectionTitle(content, rpl::single(u"Внешний вид"_q));
++	MOD_TOGGLE(
++		NoEmojiEffects,
++		u"Без эмодзи-эффектов"_q,
++		&st::menuIconEmoji);
++	MOD_TOGGLE(
++		NoGifAutoplay,
++		u"Не проигрывать GIF автоматически"_q,
++		&st::menuIconVideoChat);
++	MOD_TOGGLE(
++		PlainEmoji,
++		u"Большие эмодзи как обычные"_q,
++		&st::menuIconEmojiObjects);
++	MOD_TOGGLE(
++		DisableAnimations,
++		u"Отключить анимации интерфейса"_q,
++		&st::menuIconPowerUsage);
++	MOD_TOGGLE(
++		SecondsInTime,
++		u"Время с секундами"_q,
++		&st::menuIconTimer);
++	MOD_TOGGLE(BigEmojiOff, u"Не увеличивать эмодзи"_q, &st::menuIconEmoji);
++	MOD_TOGGLE(
++		NoChatEffects,
++		u"Без фоновых эффектов чата"_q,
++		&st::menuIconSpoiler);
++
++	Ui::AddSkip(content);
++	Ui::AddSubsectionTitle(content, rpl::single(u"Сообщения"_q));
++	MOD_TOGGLE(CopyIdMenu, u"«Копировать ID» в меню"_q, &st::menuIconCopy);
++	MOD_TOGGLE(
++		CopyPostLink,
++		u"«Копировать ссылку на пост»"_q,
++		&st::menuIconLink);
++	MOD_TOGGLE(
++		SavePhotos,
++		u"«Сохранить в мои заметки» у фото"_q,
++		&st::menuIconSavedMessages);
++	MOD_TOGGLE(
++		AutoCopyText,
++		u"Копировать выделенный текст по Ctrl+Shift+C"_q,
++		&st::menuIconCopy);
++	MOD_TOGGLE(
++		HideForwardCaption,
++		u"Скрывать подпись у пересылок"_q,
++		&st::menuIconCaptionHide);
++	MOD_TOGGLE(
++		ShowForwardSource,
++		u"Показывать источник пересылки"_q,
++		&st::menuIconForward);
++	MOD_TOGGLE(
++		HdVideoSend,
++		u"Отправлять видео в HD"_q,
++		&st::menuIconQualityHigh);
++
++	Ui::AddSkip(content);
++	Ui::AddSubsectionTitle(content, rpl::single(u"Прочее"_q));
++	MOD_TOGGLE(
++		ViewOnceAnytime,
++		u"Просматривать фото/видео «один раз» бесконечно"_q,
++		&st::menuIconPhoto);
++	MOD_TOGGLE(
++		KeepDeletedInChat,
++		u"Анти-удаление: оставлять в чате"_q,
++		&st::menuIconDelete);
++	MOD_TOGGLE(
++		UnlimitFolders,
++		u"Без лимита папок"_q,
++		&st::menuIconAddToFolder);
++	MOD_TOGGLE(
++		ShowAllReactions,
++		u"Все реакции доступны"_q,
++		&st::menuIconReactions);
++
++	Ui::AddSkip(content);
++	Ui::AddDividerText(
++		content,
++		rpl::single(u"StaticGram · модификация Telegram Desktop. Настройки хранятся локально."_q));
++
++	Ui::ResizeFitChild(this, content);
++}
++
++} // namespace
++
++Type StaticGramId() {
++	return StaticGram::Id();
++}
++
++} // namespace Settings
+diff --git a/Telegram/SourceFiles/settings/sections/settings_staticgram.h b/Telegram/SourceFiles/settings/sections/settings_staticgram.h
+new file mode 100644
+index 0000000000..9e9946be8a
+--- /dev/null
++++ b/Telegram/SourceFiles/settings/sections/settings_staticgram.h
+@@ -0,0 +1,16 @@
++/*
++This file is part of Telegram Desktop,
++the official desktop application for the Telegram messaging service.
++
++For license and copyright information please follow this link:
++https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
++*/
++#pragma once
++
++#include "settings/settings_type.h"
++
++namespace Settings {
++
++[[nodiscard]] Type StaticGramId();
++
++} // namespace Settings
+diff --git a/Telegram/SourceFiles/storage/details/storage_settings_scheme.cpp b/Telegram/SourceFiles/storage/details/storage_settings_scheme.cpp
+index 7a23214414..4de59a5cbe 100644
+--- a/Telegram/SourceFiles/storage/details/storage_settings_scheme.cpp
++++ b/Telegram/SourceFiles/storage/details/storage_settings_scheme.cpp
+@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "storage/details/storage_settings_scheme.h"
+ 
++#include "mod/mod_settings.h"
+ #include "storage/details/storage_file_utilities.h"
+ #include "storage/cache/storage_cache_database.h"
+ #include "storage/serialize_common.h"
+@@ -241,7 +242,11 @@ bool ReadSetting(
+ 			return false;
+ 		}
+ 
+-		PowerSaving::Set(PowerSaving::Flags::from_raw(settings));
++		auto flags = PowerSaving::Flags::from_raw(settings);
++		if (Mod::DisableAnimations()) {
++			flags |= PowerSaving::kAnimations;
++		}
++		PowerSaving::Set(flags);
+ 	} break;
+ 
+ 	case dbiSoundFlashBounceNotifyOld: {
