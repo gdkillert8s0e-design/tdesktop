@@ -611,10 +611,11 @@ diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/T
 index 059d118094..72b839c18c 100644
 --- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
-@@ -9,6 +9,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -9,6 +9,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  
  #include <QtCore/QFile>
  
++#include "api/api_sending.h"
 +#include "mod/mod_edits_box.h"
 +#include "mod/mod_settings.h"
 +
@@ -1069,7 +1070,7 @@ new file mode 100644
 index 0000000000..46eca70c13
 --- /dev/null
 +++ b/Telegram/SourceFiles/mod/mod_edits_box.h
-@@ -0,0 +1,231 @@
+@@ -0,0 +1,232 @@
 +/*
 +This file is part of Telegram Desktop,
 +the official desktop application for the Telegram messaging service.
@@ -1096,6 +1097,7 @@ index 0000000000..46eca70c13
 +#include "styles/style_basic.h"
 +#include "styles/style_boxes.h"
 +#include "styles/style_chat.h"
++#include "styles/style_layers.h"
 +#include "styles/style_widgets.h"
 +
 +#include <QtCore/QLocale>
