@@ -8,16 +8,13 @@ jobs:
     name: Windows x64 (mod)
     runs-on: windows-latest
     timeout-minutes: 360
-
     env:
       PREPARE_PATH: "Telegram/build/prepare/prepare.py"
       TG_API_ID: ${{ secrets.TG_API_ID || '611335' }}
       TG_API_HASH: ${{ secrets.TG_API_HASH || 'd524b414d21f4d37f08684c1df41ac9c' }}
-
     defaults:
       run:
         shell: cmd
-
     steps:
       - name: Prepare directories.
         run: |
@@ -38,12 +35,13 @@ jobs:
           submodules: recursive
           path: ${{ env.TBUILD }}\tdesktop
 
-      - name: Get mod patches from this repo.
+      - name: Get mod patches and assets from this repo.
         uses: actions/checkout@v4
         with:
           sparse-checkout: |
             patches
             scripts
+            year_stats
           path: mod-src
 
       - name: Apply mod patches.
@@ -171,15 +169,39 @@ jobs:
 
       - name: Free up some disk space.
         shell: bash
-        # tdesktop_rust/out/src/wallet_engine holds the UniFFI-generated
-        # wallet_engine.cpp that cmake/external/wallet_engine compiles into
-        # the app, so it must survive the prune. Keep the tlottie and
-        # wallet-engine checkouts too (minus their cargo target dirs).
+        # Keep Python inside hostedtoolcache so configure.bat can run python!
+        # Also keep wallet_engine.cpp, tlottie, and wallet-engine checkouts.
         run: |
           df -h /c | tail -1
-          rm -rf "${AGENT_TOOLSDIRECTORY:-/c/hostedtoolcache}" /c/Android "/c/Program Files/dotnet" 2>/dev/null || true
+          TOOLCACHE="/c/hostedtoolcache/windows"
+          if [ -d "$TOOLCACHE" ]; then
+            for d in "$TOOLCACHE"/*; do
+              name="$(basename "$d")"
+              if [ "$name" != "Python" ] && [ "$name" != "python" ]; then
+                rm -rf "$d" 2>/dev/null || true
+              fi
+            done
+          fi
+          rm -rf /c/Android "/c/Program Files/dotnet" 2>/dev/null || true
           df -h /c | tail -1
           find $LibrariesPath '(' '(' ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' -o '(' '(' -path '*/tlottie/*' -o -path '*/wallet-engine/*' ')' ! -path '*/target/*' ')' ')' -type f ')' -o '(' -empty ! -path '*/tlottie/*' ! -path '*/wallet-engine/*' ')' ')' -delete
+
+      - name: Verify Python is available.
+        shell: powershell
+        run: |
+          $py = Get-ChildItem -Path 'C:\hostedtoolcache\windows\Python' -Filter 'python.exe' -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -like '*\x64\python.exe' } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+          if ($py) {
+            $dir = $py.DirectoryName
+            "$dir" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            Write-Host "Using Python: $($py.FullName)"
+            & $py.FullName --version
+          } else {
+            Write-Host "Toolcache Python not found, checking PATH..."
+            python --version
+          }
 
       - name: Configure and build Telegram.exe.
         shell: cmd
@@ -217,9 +239,19 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
+      - name: Package Telegram.exe with year_stats.
+        shell: cmd
+        run: |
+          if exist "%GITHUB_WORKSPACE%\release-mod" rmdir /s /q "%GITHUB_WORKSPACE%\release-mod"
+          mkdir "%GITHUB_WORKSPACE%\release-mod"
+          copy /Y "%TBUILD%\%REPO_NAME%\out\Debug\Telegram.exe" "%GITHUB_WORKSPACE%\release-mod\Telegram.exe"
+          if exist "%GITHUB_WORKSPACE%\mod-src\year_stats" (
+            xcopy /E /I /Y "%GITHUB_WORKSPACE%\mod-src\year_stats" "%GITHUB_WORKSPACE%\release-mod\year_stats"
+          )
+
       - name: Upload Telegram.exe artifact.
         uses: actions/upload-artifact@v4
         with:
           name: Telegram-Desktop-v7.3.5-mod
-          path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}\out\Debug\Telegram.exe
+          path: ${{ github.workspace }}\release-mod
           retention-days: 3

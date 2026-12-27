@@ -1,0 +1,189 @@
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp b/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
+index bcdf9cc..e538cb3 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
+@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_saved_sublist.h"
+ #include "info_profile_actions.h"
+ #include "main/main_session.h"
++#include "mod/mod_year_stats.h"
+ #include "apiwrap.h"
+ #include "api/api_peer_photo.h"
+ #include "lang/lang_keys.h"
+@@ -313,6 +314,26 @@ object_ptr<Ui::RpWidget> InnerWidget::setupContent(
+ 			});
+ 		}, raw->lifetime());
+ 		stack.addPlainSeparator();
++		if (_peer->isSelf() && !_topic && !_sublist && !_savedMessages) {
++			auto statsWrap = object_ptr<Ui::SlideWrap<Ui::SettingsButton>>(
++				result.data(),
++				object_ptr<Ui::SettingsButton>(
++					result.data(),
++					rpl::single(Mod::YearStatsButtonTitle()),
++					st::infoSharedMediaButton));
++			object_ptr<FloatingIcon>(
++				statsWrap->entity(),
++				st::infoIconMediaPoll,
++				st::infoSharedMediaButtonIconPosition);
++			statsWrap->toggleOn(rpl::single(true));
++			statsWrap->entity()->addClickHandler([=] {
++				Mod::OpenYearStats(_controller->parentController(), _peer);
++			});
++			stack.add(Section{
++				.widget = std::move(statsWrap),
++				.shown = rpl::single(true),
++			});
++		}
+ 		stack.add(Section{
+ 			.widget = std::move(tabsHost),
+ 			.shown = raw->heightValue() | rpl::map(_1 > 0),
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp b/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp
+index d56d680..a1bef63 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp
+@@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "info/profile/info_profile_values.h"
+ #include "info/stories/info_stories_widget.h"
+ #include "main/main_session.h"
++#include "mod/mod_year_stats.h"
+ #include "ui/text/text_utilities.h"
+ #include "ui/widgets/buttons.h"
+ #include "ui/wrap/slide_wrap.h"
+@@ -240,6 +241,27 @@ namespace {
+ 	return wrap->entity();
+ }
+ 
++[[nodiscard]] not_null<Ui::SettingsButton*> AddYearStatsButton(
++		Ui::VerticalLayout *parent,
++		not_null<Controller*> controller,
++		not_null<PeerData*> peer,
++		Ui::MultiSlideTracker &tracker) {
++	auto wrap = parent->add(
++		object_ptr<Ui::SlideWrap<Ui::SettingsButton>>(
++			parent,
++			object_ptr<Ui::SettingsButton>(
++				parent,
++				rpl::single(Mod::YearStatsButtonTitle()),
++				st::infoSharedMediaButton)));
++	wrap->setDuration(st::infoSlideDuration);
++	wrap->toggleOn(rpl::single(true));
++	tracker.track(wrap);
++	wrap->entity()->addClickHandler([=] {
++		Mod::OpenYearStats(controller->parentController(), peer);
++	});
++	return wrap->entity();
++}
++
+ } // namespace
+ 
+ object_ptr<Ui::SlideWrap<Ui::RpWidget>> SetupSharedMediaClassic(
+@@ -339,10 +361,26 @@ object_ptr<Ui::SlideWrap<Ui::RpWidget>> SetupSharedMediaClassic(
+ 			icon,
+ 			st::infoSharedMediaButtonIconPosition);
+ 	};
++	const auto addYearStatsButton = [&](
++			not_null<PeerData*> peer,
++			const style::icon &icon) {
++		auto result = AddYearStatsButton(
++			content,
++			controller,
++			peer,
++			tracker);
++		object_ptr<FloatingIcon>(
++			result,
++			icon,
++			st::infoSharedMediaButtonIconPosition);
++	};
+ 
+ 	if (!topic) {
+ 		addStoriesButton(peer, st::infoIconMediaStories);
+ 		addPeerGiftsButton(peer, st::infoIconMediaGifts);
++		if (peer->isSelf()) {
++			addYearStatsButton(peer, st::infoIconMediaPoll);
++		}
+ 		addSavedSublistButton(peer, st::infoIconMediaSaved);
+ 	}
+ 	addMediaButton(MediaType::Photo, st::infoIconMediaPhoto);
+diff --git a/Telegram/SourceFiles/mod/mod_year_stats.h b/Telegram/SourceFiles/mod/mod_year_stats.h
+new file mode 100644
+index 0000000..86fc23a
+--- /dev/null
++++ b/Telegram/SourceFiles/mod/mod_year_stats.h
+@@ -0,0 +1,77 @@
++/*
++This file is part of Telegram Desktop,
++the official desktop application for the Telegram messaging service.
++
++For license and copyright information please follow this link:
++https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
++*/
++#pragma once
++
++#include "data/data_peer.h"
++#include "window/window_session_controller.h"
++
++#include <QtCore/QCoreApplication>
++#include <QtCore/QDir>
++#include <QtCore/QFileInfo>
++#include <QtCore/QUrl>
++#include <QtCore/QUrlQuery>
++#include <QtGui/QDesktopServices>
++
++namespace Mod {
++
++inline QString YearStatsButtonTitle() {
++	// "Статистика за год"
++	return QStringLiteral(
++		"\u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 "
++		"\u0437\u0430 \u0433\u043E\u0434");
++}
++
++inline QString ResolveYearStatsHtmlPath() {
++	const auto appDir = QCoreApplication::applicationDirPath();
++	const QString candidates[] = {
++		QDir(appDir).filePath(QStringLiteral("year_stats/index.html")),
++		QDir(appDir).filePath(QStringLiteral("../year_stats/index.html")),
++		QDir::current().filePath(QStringLiteral("year_stats/index.html")),
++	};
++	for (const auto &path : candidates) {
++		const auto info = QFileInfo(path);
++		if (info.exists() && info.isFile()) {
++			return info.absoluteFilePath();
++		}
++	}
++	return QString();
++}
++
++inline void OpenYearStats(
++		not_null<Window::SessionController*> controller,
++		not_null<PeerData*> peer) {
++	const auto htmlPath = ResolveYearStatsHtmlPath();
++	if (htmlPath.isEmpty()) {
++		// "Папка year_stats не найдена рядом с Telegram.exe"
++		controller->showToast(QStringLiteral(
++			"\u041F\u0430\u043F\u043A\u0430 year_stats \u043D\u0435 "
++			"\u043D\u0430\u0439\u0434\u0435\u043D\u0430 "
++			"\u0440\u044F\u0434\u043E\u043C \u0441 Telegram.exe"));
++		return;
++	}
++
++	auto baseUrl = QUrl::fromLocalFile(htmlPath);
++	auto url = baseUrl;
++	auto query = QUrlQuery();
++	const auto name = peer->name().trimmed();
++	const auto handle = peer->username().trimmed();
++	if (!name.isEmpty()) {
++		query.addQueryItem(QStringLiteral("name"), name);
++	}
++	if (!handle.isEmpty()) {
++		query.addQueryItem(QStringLiteral("handle"), handle);
++	}
++	if (!query.isEmpty()) {
++		url.setQuery(query);
++	}
++	if (!QDesktopServices::openUrl(url) && !query.isEmpty()) {
++		QDesktopServices::openUrl(baseUrl);
++	}
++}
++
++} // namespace Mod
