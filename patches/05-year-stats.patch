@@ -1,5 +1,5 @@
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp b/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
-index bcdf9cc..e538cb3 100644
+index bcdf9cc..c8a5d34 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
 @@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -24,7 +24,7 @@ index bcdf9cc..e538cb3 100644
 +			object_ptr<FloatingIcon>(
 +				statsWrap->entity(),
 +				st::infoIconMediaPoll,
-+				st::infoSharedMediaButtonIconPosition);
++				st::infoSharedMediaButtonIconPosition)->show();
 +			statsWrap->toggleOn(rpl::single(true));
 +			statsWrap->entity()->addClickHandler([=] {
 +				Mod::OpenYearStats(_controller->parentController(), _peer);
@@ -38,7 +38,7 @@ index bcdf9cc..e538cb3 100644
  			.widget = std::move(tabsHost),
  			.shown = raw->heightValue() | rpl::map(_1 > 0),
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp b/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp
-index d56d680..a1bef63 100644
+index d56d680..7a3c8b1 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp
 @@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -92,7 +92,7 @@ index d56d680..a1bef63 100644
 +		object_ptr<FloatingIcon>(
 +			result,
 +			icon,
-+			st::infoSharedMediaButtonIconPosition);
++			st::infoSharedMediaButtonIconPosition)->show();
 +	};
  
  	if (!topic) {
@@ -104,6 +104,46 @@ index d56d680..a1bef63 100644
  		addSavedSublistButton(peer, st::infoIconMediaSaved);
  	}
  	addMediaButton(MediaType::Photo, st::infoIconMediaPhoto);
+diff --git a/Telegram/SourceFiles/info/stories/info_stories_inner_widget.cpp b/Telegram/SourceFiles/info/stories/info_stories_inner_widget.cpp
+index 155d6c6..949eb58 100644
+--- a/Telegram/SourceFiles/info/stories/info_stories_inner_widget.cpp
++++ b/Telegram/SourceFiles/info/stories/info_stories_inner_widget.cpp
+@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "info/info_memento.h"
+ #include "lang/lang_keys.h"
+ #include "main/main_session.h"
++#include "mod/mod_year_stats.h"
+ #include "mtproto/sender.h"
+ #include "settings/settings_common.h"
+ #include "ui/boxes/confirm_box.h"
+@@ -321,8 +322,27 @@ void InnerWidget::createProfileTop() {
+ 		});
+ 		return raw;
+ 	};
++	const auto makeYearStatsButton = [&]() -> object_ptr<Ui::SlideWrap<>> {
++		auto wrap = object_ptr<Ui::SlideWrap<Ui::SettingsButton>>(
++			_top,
++			object_ptr<Ui::SettingsButton>(
++				_top,
++				rpl::single(Mod::YearStatsButtonTitle()),
++				st::infoSharedMediaButton));
++		wrap->setDuration(st::infoSlideDuration)->toggleOn(rpl::single(true));
++		const auto button = wrap->entity();
++		button->addClickHandler([=] {
++			Mod::OpenYearStats(_controller->parentController(), _peer);
++		});
++		object_ptr<Profile::FloatingIcon>(
++			button,
++			st::infoIconMediaPoll,
++			st::infoSharedMediaButtonIconPosition)->show();
++		return wrap;
++	};
+ 	const auto buttons = {
+ 		addButton(makeGiftsButton()),
++		addButton(makeYearStatsButton()),
+ 		addButton(makeArchiveButton()),
+ 		addButton(makeRecentButton()),
+ 	};
 diff --git a/Telegram/SourceFiles/mod/mod_year_stats.h b/Telegram/SourceFiles/mod/mod_year_stats.h
 new file mode 100644
 index 0000000..86fc23a
