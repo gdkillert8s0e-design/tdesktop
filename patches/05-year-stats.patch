@@ -149,7 +149,7 @@ new file mode 100644
 index 0000000..1111111
 --- /dev/null
 +++ b/Telegram/SourceFiles/mod/mod_year_stats.h
-@@ -0,0 +1,2210 @@
+@@ -0,0 +1,2209 @@
 +/*
 +This file is part of Telegram Desktop,
 +the official desktop application for the Telegram messaging service.
@@ -881,8 +881,7 @@ index 0000000..1111111
 +				ScheduleNext(0, [=] { RunNextSearchStep(); });
 +				return;
 +			}
-+			filter = MTP_inputMessagesFilterPhoneCalls(
-+				MTP_flags(MTPinputMessagesFilterPhoneCalls::Flags(0)));
++			filter = MTP_inputMessagesFilterPhoneCalls(MTP_flags(0));
 +		}
 +
 +		const auto idx = _searchIndex;
