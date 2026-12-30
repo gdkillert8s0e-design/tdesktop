@@ -1,16 +1,86 @@
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
+index 935f0eb..210f717 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
+@@ -76,6 +76,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "storage/storage_account.h"
+ #include "apiwrap.h"
+ #include "main/main_session.h"
++#include "mod/mod_chat_total.h"
+ #include "main/main_session_settings.h"
+ #include "menu/menu_mark_as_read.h"
+ #include "menu/menu_sponsored.h"
+@@ -793,7 +794,9 @@ int InnerWidget::searchInChatOffset() const {
+ }
+ 
+ int InnerWidget::searchInChatSkip() const {
+-	return _searchIn ? _searchIn->height() : 0;
++	return _searchIn
++		? (_searchIn->height() + Mod::SearchTotalBannerHeight(this))
++		: 0;
+ }
+ 
+ int InnerWidget::previewOffset() const {
+@@ -3306,6 +3309,11 @@ void InnerWidget::moveSearchIn() {
+ 		st::columnMinimalWidthLeft - _narrowWidth);
+ 	_searchIn->resizeToWidth(searchInWidth);
+ 	_searchIn->moveToLeft(0, searchInChatOffset());
++	Mod::LayoutSearchTotalBanner(
++		this,
++		_searchIn.get(),
++		searchInWidth,
++		searchInChatOffset());
+ }
+ 
+ void InnerWidget::dialogRowReplaced(
+@@ -5348,6 +5356,10 @@ void InnerWidget::updateSearchIn() {
+ 			&& !archiveSearchActive()
+ 			&& !communitySearchActive())) {
+ 		_searchIn = nullptr;
++		Mod::HideSearchTotalBanner(this, [=] {
++			moveSearchIn();
++			refresh();
++		});
+ 		return;
+ 	} else if (!_searchIn) {
+ 		_searchIn = std::make_unique<ChatSearchIn>(this);
+@@ -5438,6 +5450,22 @@ void InnerWidget::updateSearchIn() {
+ 		{ ChatSearchTab::MyMessages, myIcon },
+ 		{ ChatSearchTab::PublicPosts, publicIcon },
+ 	}, _searchState.tab, peerTabType, fromImage, fromName);
++	const auto totalPeer = (_searchState.inChat
++		&& (_searchState.tab == ChatSearchTab::ThisPeer
++			|| _searchState.tab == ChatSearchTab::ThisTopic))
++		? peer
++		: nullptr;
++	Mod::UpdateSearchTotalBanner(
++		this,
++		_searchIn.get(),
++		&_controller->session(),
++		totalPeer,
++		st::searchedBarBg->c,
++		st::searchedBarFg->c,
++		[=] {
++			moveSearchIn();
++			refresh();
++		});
+ }
+ 
+ void InnerWidget::repaintSearchResult(int index) {
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp b/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
-index bcdf9cc..c8a5d34 100644
+index bcdf9cc..21740e7 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
-@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -36,6 +36,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "data/data_saved_sublist.h"
  #include "info_profile_actions.h"
  #include "main/main_session.h"
++#include "mod/mod_chat_total.h"
 +#include "mod/mod_year_stats.h"
  #include "apiwrap.h"
  #include "api/api_peer_photo.h"
  #include "lang/lang_keys.h"
-@@ -313,6 +314,26 @@ object_ptr<Ui::RpWidget> InnerWidget::setupContent(
+@@ -313,6 +315,46 @@ object_ptr<Ui::RpWidget> InnerWidget::setupContent(
  			});
  		}, raw->lifetime());
  		stack.addPlainSeparator();
@@ -33,23 +103,44 @@ index bcdf9cc..c8a5d34 100644
 +				.widget = std::move(statsWrap),
 +				.shown = rpl::single(true),
 +			});
++		} else if (!_peer->isSelf() && !_topic && !_sublist && !_savedMessages) {
++			auto totalWrap = object_ptr<Ui::SlideWrap<Ui::SettingsButton>>(
++				result.data(),
++				object_ptr<Ui::SettingsButton>(
++					result.data(),
++					rpl::single(QString()),
++					st::infoSharedMediaButton));
++			object_ptr<FloatingIcon>(
++				totalWrap->entity(),
++				st::infoIconMediaPoll,
++				st::infoSharedMediaButtonIconPosition)->show();
++			totalWrap->toggleOn(rpl::single(true));
++			Mod::AttachChatTotalButton(
++				totalWrap->entity(),
++				_controller->parentController(),
++				_peer);
++			stack.add(Section{
++				.widget = std::move(totalWrap),
++				.shown = rpl::single(true),
++			});
 +		}
  		stack.add(Section{
  			.widget = std::move(tabsHost),
  			.shown = raw->heightValue() | rpl::map(_1 > 0),
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp b/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp
-index d56d680..7a3c8b1 100644
+index d56d680..dd55f12 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp
-@@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -27,6 +27,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "info/profile/info_profile_values.h"
  #include "info/stories/info_stories_widget.h"
  #include "main/main_session.h"
++#include "mod/mod_chat_total.h"
 +#include "mod/mod_year_stats.h"
  #include "ui/text/text_utilities.h"
  #include "ui/widgets/buttons.h"
  #include "ui/wrap/slide_wrap.h"
-@@ -240,6 +241,27 @@ namespace {
+@@ -240,6 +242,49 @@ namespace {
  	return wrap->entity();
  }
  
@@ -74,13 +165,35 @@ index d56d680..7a3c8b1 100644
 +	return wrap->entity();
 +}
 +
++[[nodiscard]] not_null<Ui::SettingsButton*> AddChatTotalButton(
++		Ui::VerticalLayout *parent,
++		not_null<Controller*> controller,
++		not_null<PeerData*> peer,
++		Ui::MultiSlideTracker &tracker) {
++	auto wrap = parent->add(
++		object_ptr<Ui::SlideWrap<Ui::SettingsButton>>(
++			parent,
++			object_ptr<Ui::SettingsButton>(
++				parent,
++				rpl::single(QString()),
++				st::infoSharedMediaButton)));
++	wrap->setDuration(st::infoSlideDuration);
++	wrap->toggleOn(rpl::single(true));
++	tracker.track(wrap);
++	Mod::AttachChatTotalButton(
++		wrap->entity(),
++		controller->parentController(),
++		peer);
++	return wrap->entity();
++}
++
  } // namespace
  
  object_ptr<Ui::SlideWrap<Ui::RpWidget>> SetupSharedMediaClassic(
-@@ -339,10 +361,26 @@ object_ptr<Ui::SlideWrap<Ui::RpWidget>> SetupSharedMediaClassic(
- 			icon,
+@@ -340,9 +385,41 @@ object_ptr<Ui::SlideWrap<Ui::RpWidget>> SetupSharedMediaClassic(
  			st::infoSharedMediaButtonIconPosition);
  	};
+ 
 +	const auto addYearStatsButton = [&](
 +			not_null<PeerData*> peer,
 +			const style::icon &icon) {
@@ -94,12 +207,27 @@ index d56d680..7a3c8b1 100644
 +			icon,
 +			st::infoSharedMediaButtonIconPosition)->show();
 +	};
- 
++	const auto addChatTotalButton = [&](
++			not_null<PeerData*> peer,
++			const style::icon &icon) {
++		auto result = AddChatTotalButton(
++			content,
++			controller,
++			peer,
++			tracker);
++		object_ptr<FloatingIcon>(
++			result,
++			icon,
++			st::infoSharedMediaButtonIconPosition)->show();
++	};
++
  	if (!topic) {
  		addStoriesButton(peer, st::infoIconMediaStories);
  		addPeerGiftsButton(peer, st::infoIconMediaGifts);
 +		if (peer->isSelf()) {
 +			addYearStatsButton(peer, st::infoIconMediaPoll);
++		} else {
++			addChatTotalButton(peer, st::infoIconMediaPoll);
 +		}
  		addSavedSublistButton(peer, st::infoIconMediaSaved);
  	}
@@ -144,12 +272,451 @@ index 155d6c6..949eb58 100644
  		addButton(makeArchiveButton()),
  		addButton(makeRecentButton()),
  	};
+diff --git a/Telegram/SourceFiles/mod/mod_chat_total.h b/Telegram/SourceFiles/mod/mod_chat_total.h
+new file mode 100644
+index 0000000..c18af7b
+--- /dev/null
++++ b/Telegram/SourceFiles/mod/mod_chat_total.h
+@@ -0,0 +1,433 @@
++/*
++This file is part of Telegram Desktop,
++the official desktop application for the Telegram messaging service.
++
++For license and copyright information please follow this link:
++https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
++*/
++#pragma once
++
++#include "base/algorithm.h"
++#include "data/data_peer.h"
++#include "data/data_session.h"
++#include "data/data_user.h"
++#include "main/main_session.h"
++#include "mtproto/sender.h"
++#include "ui/widgets/buttons.h"
++#include "window/window_session_controller.h"
++
++#include <QtCore/QDateTime>
++#include <QtCore/QPointer>
++#include <QtGui/QColor>
++#include <QtWidgets/QLabel>
++#include <QtWidgets/QWidget>
++
++#include <algorithm>
++#include <map>
++
++namespace Mod {
++
++struct ChatTotalInfo {
++	int total = 0;
++	int sent = 0;
++	bool hasSent = false;
++	qint64 fetchedAt = 0;
++};
++
++namespace ChatTotalDetail {
++
++inline constexpr int kCacheTtlSec = 300;
++inline constexpr int kBannerHeight = 24;
++
++inline QString FormatInt(qint64 value) {
++	auto s = QString::number(value);
++	for (int i = s.size() - 3; i > 0; i -= 3) {
++		if (s[i - 1] != '-') {
++			s.insert(i, QChar(' '));
++		}
++	}
++	return s;
++}
++
++inline std::map<uint64, ChatTotalInfo> &Cache() {
++	static std::map<uint64, ChatTotalInfo> kCache;
++	return kCache;
++}
++
++inline bool TryGetCached(not_null<PeerData*> peer, ChatTotalInfo &out) {
++	auto &cache = Cache();
++	const auto it = cache.find(peer->id.value);
++	if (it == cache.end()) {
++		return false;
++	}
++	const auto now = QDateTime::currentSecsSinceEpoch();
++	if (now - it->second.fetchedAt > kCacheTtlSec) {
++		return false;
++	}
++	out = it->second;
++	return true;
++}
++
++inline void StoreCached(uint64 peerId, const ChatTotalInfo &info) {
++	Cache()[peerId] = info;
++}
++
++inline int ExtractSearchCount(const MTPmessages_Messages &res) {
++	return res.match([](const MTPDmessages_messages &d) {
++		return int(d.vmessages().v.size());
++	}, [](const MTPDmessages_messagesSlice &d) {
++		return int(d.vcount().v);
++	}, [](const MTPDmessages_channelMessages &d) {
++		return int(d.vcount().v);
++	}, [](const MTPDmessages_messagesNotModified &) {
++		return 0;
++	});
++}
++
++inline QString FormatRowLabel(const ChatTotalInfo &info, bool isBroadcast) {
++	if (isBroadcast) {
++		// "Всего постов: ..."
++		return QStringLiteral(
++			"\u0412\u0441\u0435\u0433\u043E "
++			"\u043F\u043E\u0441\u0442\u043E\u0432: %1")
++			.arg(FormatInt(info.total));
++	}
++	// "Всего сообщений: ..."
++	return QStringLiteral(
++		"\u0412\u0441\u0435\u0433\u043E "
++		"\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439: %1")
++		.arg(FormatInt(info.total));
++}
++
++inline QString FormatDetailedText(const ChatTotalInfo &info, bool isBroadcast) {
++	if (isBroadcast) {
++		return FormatRowLabel(info, true);
++	}
++	if (info.hasSent) {
++		const int received = std::max(0, info.total - info.sent);
++		// "Всего: X · вы: Y · вам: Z"
++		return QStringLiteral(
++			"\u0412\u0441\u0435\u0433\u043E: %1 "
++			"\u00B7 \u0432\u044B: %2 "
++			"\u00B7 \u0432\u0430\u043C: %3")
++			.arg(FormatInt(info.total))
++			.arg(FormatInt(info.sent))
++			.arg(FormatInt(received));
++	}
++	// "Всего сообщ.: X"
++	return QStringLiteral(
++		"\u0412\u0441\u0435\u0433\u043E "
++		"\u0441\u043E\u043E\u0431\u0449.: %1")
++		.arg(FormatInt(info.total));
++}
++
++inline QString LoadingRowLabel(bool isBroadcast) {
++	if (isBroadcast) {
++		return QStringLiteral(
++			"\u0412\u0441\u0435\u0433\u043E "
++			"\u043F\u043E\u0441\u0442\u043E\u0432: \u2026");
++	}
++	return QStringLiteral(
++		"\u0412\u0441\u0435\u0433\u043E "
++		"\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439: \u2026");
++}
++
++class PeerTotalFetcher final : public QObject {
++public:
++	using Callback = Fn<void(const ChatTotalInfo &)>;
++
++	explicit PeerTotalFetcher(not_null<Main::Session*> session, QObject *parent = nullptr)
++	: QObject(parent)
++	, _session(session)
++	, _api(&session->mtp()) {
++	}
++
++	~PeerTotalFetcher() override {
++		cancel();
++	}
++
++	void cancel() {
++		_api.request(base::take(_reqId)).cancel();
++		_activePeerId = 0;
++	}
++
++	[[nodiscard]] uint64 activePeerId() const {
++		return _activePeerId;
++	}
++
++	void fetch(not_null<PeerData*> peer, Callback onDone) {
++		cancel();
++		_activePeerId = peer->id.value;
++		const bool needSent = !peer->isBroadcast() && !peer->isSelf();
++		const auto peerKey = peer->id.value;
++		const auto inputPeer = peer->input();
++		QPointer<PeerTotalFetcher> weak(this);
++
++		_reqId = _api.request(MTPmessages_Search(
++			MTP_flags(0),
++			inputPeer,
++			MTP_string(),
++			MTP_inputPeerEmpty(),
++			MTP_inputPeerEmpty(),
++			MTP_vector<MTPReaction>(QVector<MTPReaction>()),
++			MTP_int(0),
++			MTP_inputMessagesFilterEmpty(),
++			MTP_int(0),
++			MTP_int(0),
++			MTP_int(0),
++			MTP_int(0),
++			MTP_int(1),
++			MTP_int(0),
++			MTP_int(0),
++			MTP_long(0)
++		)).done([=](const MTPmessages_Messages &result) {
++			if (!weak || _activePeerId != peerKey) {
++				return;
++			}
++			_reqId = 0;
++			ChatTotalInfo info;
++			info.total = std::max(0, ExtractSearchCount(result));
++			info.fetchedAt = QDateTime::currentSecsSinceEpoch();
++
++			if (!needSent || info.total == 0) {
++				info.hasSent = needSent;
++				info.sent = 0;
++				StoreCached(peerKey, info);
++				if (onDone) {
++					onDone(info);
++				}
++				return;
++			}
++
++			using Flag = MTPmessages_Search::Flag;
++			_reqId = _api.request(MTPmessages_Search(
++				MTP_flags(Flag::f_from_id),
++				inputPeer,
++				MTP_string(),
++				_session->user()->input(),
++				MTP_inputPeerEmpty(),
++				MTP_vector<MTPReaction>(QVector<MTPReaction>()),
++				MTP_int(0),
++				MTP_inputMessagesFilterEmpty(),
++				MTP_int(0),
++				MTP_int(0),
++				MTP_int(0),
++				MTP_int(0),
++				MTP_int(1),
++				MTP_int(0),
++				MTP_int(0),
++				MTP_long(0)
++			)).done([=](const MTPmessages_Messages &sentRes) {
++				if (!weak || _activePeerId != peerKey) {
++					return;
++				}
++				_reqId = 0;
++				auto doneInfo = info;
++				doneInfo.hasSent = true;
++				doneInfo.sent = std::clamp(ExtractSearchCount(sentRes), 0, doneInfo.total);
++				doneInfo.fetchedAt = QDateTime::currentSecsSinceEpoch();
++				StoreCached(peerKey, doneInfo);
++				if (onDone) {
++					onDone(doneInfo);
++				}
++			}).fail([=](const MTP::Error &) {
++				if (!weak || _activePeerId != peerKey) {
++					return;
++				}
++				_reqId = 0;
++				auto doneInfo = info;
++				doneInfo.hasSent = false;
++				StoreCached(peerKey, doneInfo);
++				if (onDone) {
++					onDone(doneInfo);
++				}
++			}).send();
++		}).fail([=](const MTP::Error &) {
++			if (!weak || _activePeerId != peerKey) {
++				return;
++			}
++			_reqId = 0;
++			_activePeerId = 0;
++		}).send();
++	}
++
++private:
++	not_null<Main::Session*> _session;
++	MTP::Sender _api;
++	mtpRequestId _reqId = 0;
++	uint64 _activePeerId = 0;
++};
++
++} // namespace ChatTotalDetail
++
++// Attaches live total-messages loading + click breakdown toast to a Profile button.
++inline void AttachChatTotalButton(
++		not_null<Ui::SettingsButton*> button,
++		not_null<Window::SessionController*> controller,
++		not_null<PeerData*> peer) {
++	const bool isBroadcast = peer->isBroadcast();
++	const auto peerId = peer->id;
++	ChatTotalInfo cached;
++	const bool hasCached = ChatTotalDetail::TryGetCached(peer, cached);
++	button->setText(hasCached
++		? ChatTotalDetail::FormatRowLabel(cached, isBroadcast)
++		: ChatTotalDetail::LoadingRowLabel(isBroadcast));
++
++	auto *fetcher = new ChatTotalDetail::PeerTotalFetcher(&controller->session(), button.get());
++	QPointer<Ui::SettingsButton> weakBtn(button.get());
++	QPointer<ChatTotalDetail::PeerTotalFetcher> weakFetcher(fetcher);
++
++	const auto runFetch = [=](not_null<PeerData*> target) {
++		if (!weakBtn || !weakFetcher) {
++			return;
++		}
++		weakFetcher->fetch(target, [weakBtn, isBroadcast](const ChatTotalInfo &info) {
++			if (weakBtn) {
++				weakBtn->setText(ChatTotalDetail::FormatRowLabel(info, isBroadcast));
++			}
++		});
++	};
++
++	if (!hasCached) {
++		runFetch(peer);
++	}
++
++	button->addClickHandler([=] {
++		const auto p = controller->session().data().peerLoaded(peerId);
++		if (!p) {
++			return;
++		}
++		ChatTotalInfo info;
++		if (ChatTotalDetail::TryGetCached(p, info)) {
++			controller->showToast(ChatTotalDetail::FormatDetailedText(info, isBroadcast));
++		} else {
++			runFetch(p);
++		}
++	});
++}
++
++// Inline banner right underneath Dialogs::InnerWidget's chat search header.
++inline int SearchTotalBannerHeight(const QWidget *parent) {
++	if (!parent) {
++		return 0;
++	}
++	const auto *banner = parent->findChild<QLabel*>(
++		QStringLiteral("mod_chat_total_banner"),
++		Qt::FindDirectChildrenOnly);
++	return (banner && banner->isVisible())
++		? ChatTotalDetail::kBannerHeight
++		: 0;
++}
++
++inline void LayoutSearchTotalBanner(
++		QWidget *parent,
++		QWidget *searchIn,
++		int width,
++		int searchInTop) {
++	if (!parent) {
++		return;
++	}
++	auto *banner = parent->findChild<QLabel*>(
++		QStringLiteral("mod_chat_total_banner"),
++		Qt::FindDirectChildrenOnly);
++	if (!banner || !banner->isVisible() || !searchIn) {
++		return;
++	}
++	banner->setGeometry(
++		0,
++		searchInTop + searchIn->height(),
++		width,
++		ChatTotalDetail::kBannerHeight);
++	banner->raise();
++}
++
++inline void HideSearchTotalBanner(QWidget *parent, Fn<void()> onLayoutChanged = nullptr) {
++	if (!parent) {
++		return;
++	}
++	auto *banner = parent->findChild<QLabel*>(
++		QStringLiteral("mod_chat_total_banner"),
++		Qt::FindDirectChildrenOnly);
++	auto *fetcher = parent->findChild<ChatTotalDetail::PeerTotalFetcher*>(
++		QStringLiteral("mod_chat_total_fetcher"),
++		Qt::FindDirectChildrenOnly);
++	if (fetcher) {
++		fetcher->cancel();
++	}
++	if (banner && banner->isVisible()) {
++		banner->hide();
++		if (onLayoutChanged) {
++			onLayoutChanged();
++		}
++	}
++}
++
++inline void UpdateSearchTotalBanner(
++		QWidget *parent,
++		QWidget *searchIn,
++		Main::Session *session,
++		PeerData *peer,
++		QColor bgColor,
++		QColor fgColor,
++		Fn<void()> onLayoutChanged = nullptr) {
++	if (!parent || !searchIn || !session || !peer) {
++		HideSearchTotalBanner(parent, std::move(onLayoutChanged));
++		return;
++	}
++
++	auto *banner = parent->findChild<QLabel*>(
++		QStringLiteral("mod_chat_total_banner"),
++		Qt::FindDirectChildrenOnly);
++	if (!banner) {
++		banner = new QLabel(parent);
++		banner->setObjectName(QStringLiteral("mod_chat_total_banner"));
++		banner->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
++		banner->setContentsMargins(14, 0, 12, 0);
++	}
++	banner->setStyleSheet(QStringLiteral(
++		"QLabel { background:%1; color:%2; font-size:12px; font-weight:500; "
++		"border-bottom:1px solid rgba(128,128,128,0.16); }")
++		.arg(bgColor.name(QColor::HexRgb))
++		.arg(fgColor.name(QColor::HexRgb)));
++
++	auto *fetcher = parent->findChild<ChatTotalDetail::PeerTotalFetcher*>(
++		QStringLiteral("mod_chat_total_fetcher"),
++		Qt::FindDirectChildrenOnly);
++	if (!fetcher) {
++		fetcher = new ChatTotalDetail::PeerTotalFetcher(session, parent);
++		fetcher->setObjectName(QStringLiteral("mod_chat_total_fetcher"));
++	}
++
++	const bool isBroadcast = peer->isBroadcast();
++	const bool wasVisible = banner->isVisible();
++	ChatTotalInfo cached;
++	if (ChatTotalDetail::TryGetCached(peer, cached)) {
++		fetcher->cancel();
++		banner->setText(ChatTotalDetail::FormatDetailedText(cached, isBroadcast));
++		banner->show();
++		if (!wasVisible && onLayoutChanged) {
++			onLayoutChanged();
++		}
++		return;
++	}
++
++	banner->setText(isBroadcast
++		? QStringLiteral("\u0412\u0441\u0435\u0433\u043E \u043F\u043E\u0441\u0442\u043E\u0432: \u2026")
++		: QStringLiteral("\u0412\u0441\u0435\u0433\u043E \u0441\u043E\u043E\u0431\u0449.: \u2026"));
++	banner->show();
++	if (!wasVisible && onLayoutChanged) {
++		onLayoutChanged();
++	}
++
++	if (fetcher->activePeerId() == peer->id.value) {
++		return;
++	}
++	QPointer<QLabel> weakBanner(banner);
++	fetcher->fetch(peer, [weakBanner, isBroadcast](const ChatTotalInfo &info) {
++		if (weakBanner) {
++			weakBanner->setText(ChatTotalDetail::FormatDetailedText(info, isBroadcast));
++		}
++	});
++}
++
++} // namespace Mod
 diff --git a/Telegram/SourceFiles/mod/mod_year_stats.h b/Telegram/SourceFiles/mod/mod_year_stats.h
 new file mode 100644
-index 0000000..1111111
+index 0000000..d37f368
 --- /dev/null
 +++ b/Telegram/SourceFiles/mod/mod_year_stats.h
-@@ -0,0 +1,2209 @@
+@@ -0,0 +1,2459 @@
 +/*
 +This file is part of Telegram Desktop,
 +the official desktop application for the Telegram messaging service.
@@ -241,36 +808,34 @@ index 0000000..1111111
 +
 +namespace Detail {
 +
++inline constexpr int kSchemaVersion = 2;
++
 +inline QString FormatDurationShort(qint64 totalSec) {
 +	if (totalSec <= 0) {
-+		return QStringLiteral("0 \u0441"); // "0 с"
++		return QStringLiteral("0 \u0441");
 +	}
 +	const auto h = totalSec / 3600;
 +	const auto m = (totalSec % 3600) / 60;
 +	const auto s = totalSec % 60;
 +	if (h > 0) {
-+		return QStringLiteral("%1 \u0447 %2 \u043C\u0438\u043D") // "ч ... мин"
-+			.arg(h)
-+			.arg(m);
++		return QStringLiteral("%1 \u0447 %2 \u043C\u0438\u043D").arg(h).arg(m);
 +	}
 +	if (m > 0) {
-+		return QStringLiteral("%1 \u043C\u0438\u043D %2 \u0441") // "мин ... с"
-+			.arg(m)
-+			.arg(s);
++		return QStringLiteral("%1 \u043C\u0438\u043D %2 \u0441").arg(m).arg(s);
 +	}
 +	return QStringLiteral("%1 \u0441").arg(s);
 +}
 +
 +inline QString FormatBytesRu(qint64 bytes) {
 +	if (bytes <= 0) {
-+		return QStringLiteral("0 \u041C\u0411"); // "0 МБ"
++		return QStringLiteral("0 \u041C\u0411");
 +	}
 +	const double mb = double(bytes) / (1024.0 * 1024.0);
 +	if (mb >= 1024.0) {
-+		return QStringLiteral("%1 \u0413\u0411") // "ГБ"
++		return QStringLiteral("%1 \u0413\u0411")
 +			.arg(QString::number(mb / 1024.0, 'f', 1).replace('.', ','));
 +	}
-+	return QStringLiteral("%1 \u041C\u0411") // "МБ"
++	return QStringLiteral("%1 \u041C\u0411")
 +		.arg(QString::number(mb, 'f', mb < 10.0 ? 1 : 0).replace('.', ','));
 +}
 +
@@ -286,69 +851,44 @@ index 0000000..1111111
 +
 +inline QString MonthShortRu(int month1To12) {
 +	static const char16_t *kMonths[12] = {
-+		u"\u042F\u043D\u0432", // Янв
-+		u"\u0424\u0435\u0432", // Фев
-+		u"\u041C\u0430\u0440", // Мар
-+		u"\u0410\u043F\u0440", // Апр
-+		u"\u041C\u0430\u0439", // Май
-+		u"\u0418\u044E\u043D", // Июн
-+		u"\u0418\u044E\u043B", // Июл
-+		u"\u0410\u0432\u0433", // Авг
-+		u"\u0421\u0435\u043D", // Сен
-+		u"\u041E\u043A\u0442", // Окт
-+		u"\u041D\u043E\u044F", // Ноя
-+		u"\u0414\u0435\u043A", // Дек
++		u"\u042F\u043D\u0432", u"\u0424\u0435\u0432", u"\u041C\u0430\u0440",
++		u"\u0410\u043F\u0440", u"\u041C\u0430\u0439", u"\u0418\u044E\u043D",
++		u"\u0418\u044E\u043B", u"\u0410\u0432\u0433", u"\u0421\u0435\u043D",
++		u"\u041E\u043A\u0442", u"\u041D\u043E\u044F", u"\u0414\u0435\u043A",
 +	};
 +	return QString::fromUtf16(kMonths[std::clamp(month1To12 - 1, 0, 11)]);
 +}
 +
 +inline QString MonthFullRu(int month1To12) {
 +	static const char16_t *kMonths[12] = {
-+		u"\u042F\u043D\u0432\u0430\u0440\u044C", // Январь
-+		u"\u0424\u0435\u0432\u0440\u0430\u043B\u044C", // Февраль
-+		u"\u041C\u0430\u0440\u0442", // Март
-+		u"\u0410\u043F\u0440\u0435\u043B\u044C", // Апрель
-+		u"\u041C\u0430\u0439", // Май
-+		u"\u0418\u044E\u043D\u044C", // Июнь
-+		u"\u0418\u044E\u043B\u044C", // Июль
-+		u"\u0410\u0432\u0433\u0443\u0441\u0442", // Август
-+		u"\u0421\u0435\u043D\u0442\u044F\u0431\u0440\u044C", // Сентябрь
-+		u"\u041E\u043A\u0442\u044F\u0431\u0440\u044C", // Октябрь
-+		u"\u041D\u043E\u044F\u0431\u0440\u044C", // Ноябрь
-+		u"\u0414\u0435\u043A\u0430\u0431\u0440\u044C", // Декабрь
++		u"\u042F\u043D\u0432\u0430\u0440\u044C", u"\u0424\u0435\u0432\u0440\u0430\u043B\u044C",
++		u"\u041C\u0430\u0440\u0442", u"\u0410\u043F\u0440\u0435\u043B\u044C",
++		u"\u041C\u0430\u0439", u"\u0418\u044E\u043D\u044C",
++		u"\u0418\u044E\u043B\u044C", u"\u0410\u0432\u0433\u0443\u0441\u0442",
++		u"\u0421\u0435\u043D\u0442\u044F\u0431\u0440\u044C", u"\u041E\u043A\u0442\u044F\u0431\u0440\u044C",
++		u"\u041D\u043E\u044F\u0431\u0440\u044C", u"\u0414\u0435\u043A\u0430\u0431\u0440\u044C",
 +	};
 +	return QString::fromUtf16(kMonths[std::clamp(month1To12 - 1, 0, 11)]);
 +}
 +
 +inline QString MonthGenitiveRu(int month1To12) {
 +	static const char16_t *kMonths[12] = {
-+		u"\u044F\u043D\u0432\u0430\u0440\u044F",
-+		u"\u0444\u0435\u0432\u0440\u0430\u043B\u044F",
-+		u"\u043C\u0430\u0440\u0442\u0430",
-+		u"\u0430\u043F\u0440\u0435\u043B\u044F",
-+		u"\u043C\u0430\u044F",
-+		u"\u0438\u044E\u043D\u044F",
-+		u"\u0438\u044E\u043B\u044F",
-+		u"\u0430\u0432\u0433\u0443\u0441\u0442\u0430",
-+		u"\u0441\u0435\u043D\u0442\u044F\u0431\u0440\u044F",
-+		u"\u043E\u043A\u0442\u044F\u0431\u0440\u044F",
-+		u"\u043D\u043E\u044F\u0431\u0440\u044F",
-+		u"\u0434\u0435\u043A\u0430\u0431\u0440\u044F",
++		u"\u044F\u043D\u0432\u0430\u0440\u044F", u"\u0444\u0435\u0432\u0440\u0430\u043B\u044F",
++		u"\u043C\u0430\u0440\u0442\u0430", u"\u0430\u043F\u0440\u0435\u043B\u044F",
++		u"\u043C\u0430\u044F", u"\u0438\u044E\u043D\u044F",
++		u"\u0438\u044E\u043B\u044F", u"\u0430\u0432\u0433\u0443\u0441\u0442\u0430",
++		u"\u0441\u0435\u043D\u0442\u044F\u0431\u0440\u044F", u"\u043E\u043A\u0442\u044F\u0431\u0440\u044F",
++		u"\u043D\u043E\u044F\u0431\u0440\u044F", u"\u0434\u0435\u043A\u0430\u0431\u0440\u044F",
 +	};
 +	return QString::fromUtf16(kMonths[std::clamp(month1To12 - 1, 0, 11)]);
 +}
 +
 +inline QString WeekdayShortRu(int dayOfWeek1To7) {
 +	static const char16_t *kDays[7] = {
-+		u"\u041F\u043D", // Пн
-+		u"\u0412\u0442", // Вт
-+		u"\u0421\u0440", // Ср
-+		u"\u0427\u0442", // Чт
-+		u"\u041F\u0442", // Пт
-+		u"\u0421\u0431", // Сб
-+		u"\u0412\u0441", // Вс
++		u"\u041F\u043D", u"\u0412\u0442", u"\u0421\u0440", u"\u0427\u0442",
++		u"\u041F\u0442", u"\u0421\u0431", u"\u0412\u0441",
 +	};
-+	return QString::fromUtf16(kDays[std::clamp(dayOfWeek1To7 - 1, 0, 7 - 1)]);
++	return QString::fromUtf16(kDays[std::clamp(dayOfWeek1To7 - 1, 0, 6)]);
 +}
 +
 +inline QString WeekdayFullRu(int dayOfWeek1To7) {
@@ -371,7 +911,6 @@ index 0000000..1111111
 +	QString out;
 +	for (const auto &p : parts) {
 +		if (!p.isEmpty()) {
-+			// Handle UTF-16 surrogate pairs cleanly.
 +			if (p.size() >= 2 && p[0].isHighSurrogate() && p[1].isLowSurrogate()) {
 +				out += p.left(2);
 +			} else {
@@ -450,8 +989,7 @@ index 0000000..1111111
 +	if (!m.hasMatch()) {
 +		return 2000;
 +	}
-+	const int sec = std::clamp(m.captured(1).toInt(), 1, 15);
-+	return sec * 1000;
++	return std::clamp(m.captured(1).toInt(), 1, 15) * 1000;
 +}
 +
 +inline QByteArray EscapeForJsEval(const QByteArray &json) {
@@ -505,6 +1043,13 @@ index 0000000..1111111
 +	bool out = false;
 +};
 +
++struct MonthWindow {
++	int month1To12 = 1;
++	qint64 startTs = 0;
++	qint64 endTs = 0;
++	int exactCount = 0;
++};
++
 +class YearStatsCollector final : public QObject {
 +public:
 +	using ProgressFn = Fn<void(int pct, const QString &phrase)>;
@@ -536,13 +1081,10 @@ index 0000000..1111111
 +		const auto cachePath = CacheFilePath();
 +		if (!forceRefresh) {
 +			if (const auto cached = LoadCache(cachePath)) {
-+				if (_onProgress) {
-+					// "Загружены сохранённые итоги"
-+					_onProgress(100, QStringLiteral(
-+						"\u0417\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u044B "
-+						"\u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u044B\u0435 "
-+						"\u0438\u0442\u043E\u0433\u0438"));
-+				}
++				EmitProgress(100, QStringLiteral(
++					"\u0417\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u044B "
++					"\u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u044B\u0435 "
++					"\u0438\u0442\u043E\u0433\u0438"));
 +				if (_onDone) {
 +					_onDone(*cached);
 +				}
@@ -555,7 +1097,7 @@ index 0000000..1111111
 +			"\u0421\u043A\u0430\u043D\u0438\u0440\u0443\u0435\u043C "
 +			"\u0441\u043F\u0438\u0441\u043E\u043A \u0434\u0438\u0430\u043B\u043E\u0433\u043E\u0432\u2026"));
 +		CollectDialogs();
-+		RunNextSearchStep();
++		RunAccountMetaStep();
 +	}
 +
 +	[[nodiscard]] QString CacheFilePath() const {
@@ -571,28 +1113,56 @@ index 0000000..1111111
 +
 +private:
 +	static constexpr int kYearDays = 365;
-+	static constexpr int kMaxUsersCount = 22;
-+	static constexpr int kMaxGroupsCount = 12;
++	static constexpr int kMaxUsersCount = 24;
++	static constexpr int kMaxGroupsCount = 14;
 +	static constexpr int kMaxChannelsCount = 18;
 +	static constexpr int kMaxBotsCount = 6;
++	static constexpr int kMaxMonthlyPeers = 8;
++	static constexpr int kMaxMediaPeers = 12;
 +	static constexpr int kMaxHistoryPeers = 22;
-+	static constexpr int kMaxPagesPerPeer = 3; // up to 300 real messages per top chat
++	static constexpr int kMaxPagesPerPeer = 8; // up to 800 real messages per top chat
++	static constexpr int kMaxCallPeers = 10;
 +	static constexpr int kPageLimit = 100;
 +	static constexpr int kCacheMaxAgeSec = 6 * 3600;
++	static constexpr int kMediaFilterCount = 8;
++
++	void BuildRollingMonths() {
++		const auto today = QDate::currentDate();
++		const auto thisMonthStart = QDate(today.year(), today.month(), 1);
++		for (int i = 0; i < 12; ++i) {
++			const auto mStart = thisMonthStart.addMonths(i - 11);
++			const auto mEnd = mStart.addMonths(1);
++			_months[i].month1To12 = mStart.month();
++			_months[i].startTs = QDateTime(mStart, QTime(0, 0, 0)).toSecsSinceEpoch();
++			_months[i].endTs = std::min(_nowTs, QDateTime(mEnd, QTime(0, 0, 0)).toSecsSinceEpoch() - 1);
++			_months[i].exactCount = 0;
++		}
++	}
 +
 +	void ResetState() {
 +		_nowTs = QDateTime::currentSecsSinceEpoch();
 +		_yearAgoTs = _nowTs - qint64(kYearDays) * 86400;
 +		_year = QDate::currentDate().year();
++		BuildRollingMonths();
 +
 +		_peers.clear();
++		_monthlyOrder.clear();
++		_mediaOrder.clear();
 +		_historyOrder.clear();
++		_callOrder.clear();
++		_seenCallIds.clear();
++
++		_metaStep = 0;
 +		_searchIndex = 0;
 +		_searchSubStep = 0;
++		_monthlyPeerIdx = 0;
++		_monthlySlotIdx = 0;
++		_mediaPeerIdx = 0;
++		_mediaFilterIdx = 0;
++		_callPeerIdx = 0;
 +		_historyIndex = 0;
 +		_historyPage = 0;
 +		_historyOffsetId = 0;
-+		_counterIndex = 0;
 +		_floodRetries = 0;
 +
 +		_dialogsTotal = 0;
@@ -601,12 +1171,18 @@ index 0000000..1111111
 +		_unsentDrafts = 0;
 +		_latestDraftTs = 0;
 +		_savedItems = 0;
++		_blockedCount = 0;
++
++		_devMobile = 0;
++		_devDesktop = 0;
++		_devWeb = 0;
++		_devOther = 0;
 +
 +		_totalMsgsCount = 0;
 +		_sentMsgsCount = 0;
 +		_receivedMsgsCount = 0;
 +
-+		_monthly.fill(0);
++		_monthlySampled.fill(0);
 +		_hourly.fill(0);
 +		_weekday.fill(0);
 +		_dayCounts.clear();
@@ -652,18 +1228,19 @@ index 0000000..1111111
 +
 +		_earliestMinOfDay = 24 * 60;
 +		_earliestDateLabel.clear();
++		_rawEarliestMinOfDay = 24 * 60;
++		_rawEarliestDateLabel.clear();
 +		_latestNightScore = -1;
 +		_latestDialogTime = QStringLiteral("00:00");
 +
-+		_mtPhotoTotal = 0;
-+		_mtVideoTotal = 0;
-+		_mtVoiceTotal = 0;
-+		_mtCircleTotal = 0;
-+		_mtDocTotal = 0;
-+		_mtMusicTotal = 0;
-+		_mtUrlTotal = 0;
-+		_mtGifTotal = 0;
-+		_mtMentionsTotal = 0;
++		_yrPhotoTotal = 0;
++		_yrVideoTotal = 0;
++		_yrVoiceTotal = 0;
++		_yrCircleTotal = 0;
++		_yrDocTotal = 0;
++		_yrMusicTotal = 0;
++		_yrUrlTotal = 0;
++		_yrGifTotal = 0;
 +	}
 +
 +	void EmitProgress(int pct, const QString &phrase) {
@@ -687,7 +1264,8 @@ index 0000000..1111111
 +			return std::nullopt;
 +		}
 +		auto obj = doc.object();
-+		if (!obj.contains(QStringLiteral("profile"))
++		if (obj.value(QStringLiteral("schemaVersion")).toInt() != kSchemaVersion
++			|| !obj.contains(QStringLiteral("profile"))
 +			|| !obj.value(QStringLiteral("isLive")).toBool()) {
 +			return std::nullopt;
 +		}
@@ -746,8 +1324,7 @@ index 0000000..1111111
 +				if (peer->isSelf()) {
 +					kind = PeerStats::Kind::Self;
 +				} else if (peer->isUser()) {
-+					const auto user = peer->asUser();
-+					kind = user->isBot()
++					kind = peer->asUser()->isBot()
 +						? PeerStats::Kind::Bot
 +						: PeerStats::Kind::User;
 +				} else if (peer->isChannel()) {
@@ -803,7 +1380,7 @@ index 0000000..1111111
 +				auto displayName = peer->name().trimmed();
 +				if (displayName.isEmpty()) {
 +					displayName = rawHandle.isEmpty()
-+						? QStringLiteral("\u0427\u0430\u0442") // "Чат"
++						? QStringLiteral("\u0427\u0430\u0442")
 +						: rawHandle;
 +				}
 +				_peers.push_back(PeerStats{
@@ -844,18 +1421,101 @@ index 0000000..1111111
 +		});
 +	}
 +
++	// Step 0: Real active sessions (devices) + Real blocked users/bots count.
++	void RunAccountMetaStep() {
++		if (_cancelled) {
++			return;
++		}
++		QPointer<YearStatsCollector> weak(this);
++		if (_metaStep == 0) {
++			EmitProgress(3, QStringLiteral(
++				"\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C "
++				"\u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430\u2026"));
++			_activeRequestId = _api.request(MTPaccount_GetAuthorizations(
++			)).done([=](const MTPaccount_Authorizations &res) {
++				if (!weak || _cancelled) {
++					return;
++				}
++				_activeRequestId = 0;
++				for (const auto &auth : res.data().vauthorizations().v) {
++					const auto &d = auth.data();
++					const auto plat = qs(d.vplatform()).toLower();
++					const auto app = qs(d.vapp_name()).toLower();
++					if (plat.contains(QStringLiteral("ios"))
++						|| plat.contains(QStringLiteral("android"))
++						|| plat.contains(QStringLiteral("iphone"))
++						|| plat.contains(QStringLiteral("ipad"))) {
++						++_devMobile;
++					} else if (plat.contains(QStringLiteral("windows"))
++						|| plat.contains(QStringLiteral("mac"))
++						|| plat.contains(QStringLiteral("linux"))
++						|| app.contains(QStringLiteral("desktop"))) {
++						++_devDesktop;
++					} else if (plat.contains(QStringLiteral("web"))
++						|| plat.contains(QStringLiteral("chrome"))
++						|| plat.contains(QStringLiteral("firefox"))
++						|| plat.contains(QStringLiteral("safari"))
++						|| plat.contains(QStringLiteral("edge"))) {
++						++_devWeb;
++					} else {
++						++_devOther;
++					}
++				}
++				_metaStep = 1;
++				ScheduleNext(40, [=] { RunAccountMetaStep(); });
++			}).fail([=](const MTP::Error &) {
++				if (!weak || _cancelled) {
++					return;
++				}
++				_activeRequestId = 0;
++				_metaStep = 1;
++				ScheduleNext(40, [=] { RunAccountMetaStep(); });
++			}).send();
++			return;
++		}
++		if (_metaStep == 1) {
++			_activeRequestId = _api.request(MTPcontacts_GetBlocked(
++				MTP_flags(0),
++				MTP_int(0),
++				MTP_int(1)
++			)).done([=](const MTPcontacts_Blocked &res) {
++				if (!weak || _cancelled) {
++					return;
++				}
++				_activeRequestId = 0;
++				_blockedCount = res.match([](const MTPDcontacts_blocked &d) {
++					return int(d.vblocked().v.size());
++				}, [](const MTPDcontacts_blockedSlice &d) {
++					return int(d.vcount().v);
++				});
++				_metaStep = 2;
++				ScheduleNext(40, [=] { RunNextSearchStep(); });
++			}).fail([=](const MTP::Error &) {
++				if (!weak || _cancelled) {
++					return;
++				}
++				_activeRequestId = 0;
++				_metaStep = 2;
++				ScheduleNext(40, [=] { RunNextSearchStep(); });
++			}).send();
++			return;
++		}
++		RunNextSearchStep();
++	}
++
++	// Step 1: Exact 365-day total / sent / calls counts per prioritized dialog.
 +	void RunNextSearchStep() {
 +		if (_cancelled) {
 +			return;
 +		}
 +		if (_searchIndex >= int(_peers.size())) {
-+			PrepareHistoryAndCounters();
++			PrepareDeepStages();
 +			return;
 +		}
 +
 +		auto &ps = _peers[_searchIndex];
 +		const int totalPeers = std::max(1, int(_peers.size()));
-+		const int pct = 5 + int((double(_searchIndex) / double(totalPeers)) * 38.0);
++		const int pct = 5 + int((double(_searchIndex) / double(totalPeers)) * 28.0);
 +		EmitProgress(pct, QStringLiteral(
 +			"\u0421\u0447\u0438\u0442\u0430\u0435\u043C "
 +			"\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F: %1")
@@ -927,7 +1587,7 @@ index 0000000..1111111
 +				_searchSubStep = 0;
 +				++_searchIndex;
 +			}
-+			ScheduleNext(65, [=] { RunNextSearchStep(); });
++			ScheduleNext(45, [=] { RunNextSearchStep(); });
 +		}).fail([=](const MTP::Error &error) {
 +			if (!weak || _cancelled) {
 +				return;
@@ -945,12 +1605,11 @@ index 0000000..1111111
 +			_floodRetries = 0;
 +			_searchSubStep = 0;
 +			++_searchIndex;
-+			ScheduleNext(80, [=] { RunNextSearchStep(); });
++			ScheduleNext(60, [=] { RunNextSearchStep(); });
 +		}).send();
 +	}
 +
-+	void PrepareHistoryAndCounters() {
-+		// Sum exact message totals across scanned dialogs.
++	void PrepareDeepStages() {
 +		for (const auto &ps : _peers) {
 +			if (ps.kind != PeerStats::Kind::Channel && ps.kind != PeerStats::Kind::Self) {
 +				_totalMsgsCount += ps.total;
@@ -962,7 +1621,6 @@ index 0000000..1111111
 +			}
 +		}
 +
-+		// Pick top active chats for media counters + real message sampling.
 +		std::vector<int> ranked;
 +		ranked.reserve(_peers.size());
 +		for (int i = 0; i < int(_peers.size()); ++i) {
@@ -974,6 +1632,35 @@ index 0000000..1111111
 +			return _peers[a].total > _peers[b].total;
 +		});
 +
++		// Top non-channel active dialogs for exact 12-month & 365-day media counts.
++		for (const int idx : ranked) {
++			const auto kind = _peers[idx].kind;
++			if (kind == PeerStats::Kind::Channel || kind == PeerStats::Kind::Self) {
++				continue;
++			}
++			if (int(_monthlyOrder.size()) < kMaxMonthlyPeers) {
++				_monthlyOrder.push_back(idx);
++			}
++			if (int(_mediaOrder.size()) < kMaxMediaPeers) {
++				_mediaOrder.push_back(idx);
++			}
++		}
++
++		// Top calling contacts for exact 365-day call durations & missed calls.
++		std::vector<int> callRanked;
++		for (int i = 0; i < int(_peers.size()); ++i) {
++			if (_peers[i].kind == PeerStats::Kind::User && _peers[i].calls > 0) {
++				callRanked.push_back(i);
++			}
++		}
++		std::sort(callRanked.begin(), callRanked.end(), [&](int a, int b) {
++			return _peers[a].calls > _peers[b].calls;
++		});
++		for (int i = 0; i < int(callRanked.size()) && i < kMaxCallPeers; ++i) {
++			_callOrder.push_back(callRanked[i]);
++		}
++
++		// Top diverse chats for deep 800-msg history sampling.
 +		int users = 0, groups = 0, channels = 0;
 +		for (const int idx : ranked) {
 +			if (int(_historyOrder.size()) >= kMaxHistoryPeers) {
@@ -994,73 +1681,64 @@ index 0000000..1111111
 +			}
 +		}
 +
-+		_counterIndex = 0;
-+		RunNextCountersStep();
++		_monthlyPeerIdx = 0;
++		_monthlySlotIdx = 0;
++		RunNextMonthlyStep();
 +	}
 +
-+	void RunNextCountersStep() {
++	// Step 2: Exact per-month message counts for the last 12 months.
++	void RunNextMonthlyStep() {
 +		if (_cancelled) {
 +			return;
 +		}
-+		if (_counterIndex >= int(_historyOrder.size())) {
-+			_historyIndex = 0;
-+			_historyPage = 0;
-+			_historyOffsetId = 0;
-+			_currentPeerEvents.clear();
-+			RunNextHistoryStep();
++		if (_monthlyPeerIdx >= int(_monthlyOrder.size())) {
++			_mediaPeerIdx = 0;
++			_mediaFilterIdx = 0;
++			RunNextMediaStep();
 +			return;
 +		}
-+		const int pIdx = _historyOrder[_counterIndex];
-+		const auto &ps = _peers[pIdx];
-+		const int total = std::max(1, int(_historyOrder.size()));
-+		const int pct = 43 + int((double(_counterIndex) / double(total)) * 12.0);
++		const auto &ps = _peers[_monthlyOrder[_monthlyPeerIdx]];
++		const auto &mw = _months[_monthlySlotIdx];
++		const int totalOps = std::max(1, int(_monthlyOrder.size()) * 12);
++		const int doneOps = _monthlyPeerIdx * 12 + _monthlySlotIdx;
++		const int pct = 33 + int((double(doneOps) / double(totalOps)) * 16.0);
 +		EmitProgress(pct, QStringLiteral(
 +			"\u0421\u0447\u0438\u0442\u0430\u0435\u043C "
-+			"\u043C\u0435\u0434\u0438\u0430: %1").arg(ps.name));
++			"\u043F\u043E \u043C\u0435\u0441\u044F\u0446\u0430\u043C: %1")
++			.arg(MonthFullRu(mw.month1To12)));
 +
-+		QVector<MTPMessagesFilter> filters;
-+		filters.reserve(9);
-+		filters.push_back(MTP_inputMessagesFilterPhotos());
-+		filters.push_back(MTP_inputMessagesFilterVideo());
-+		filters.push_back(MTP_inputMessagesFilterVoice());
-+		filters.push_back(MTP_inputMessagesFilterRoundVideo());
-+		filters.push_back(MTP_inputMessagesFilterDocument());
-+		filters.push_back(MTP_inputMessagesFilterMusic());
-+		filters.push_back(MTP_inputMessagesFilterUrl());
-+		filters.push_back(MTP_inputMessagesFilterGif());
-+		filters.push_back(MTP_inputMessagesFilterMyMentions());
-+
++		const int slot = _monthlySlotIdx;
 +		QPointer<YearStatsCollector> weak(this);
-+		_activeRequestId = _api.request(MTPmessages_GetSearchCounters(
-+			MTP_flags(MTPmessages_GetSearchCounters::Flags(0)),
++		_activeRequestId = _api.request(MTPmessages_Search(
++			MTP_flags(0),
 +			ps.peer->input(),
++			MTP_string(),
 +			MTP_inputPeerEmpty(),
++			MTP_inputPeerEmpty(),
++			MTP_vector<MTPReaction>(QVector<MTPReaction>()),
 +			MTP_int(0),
-+			MTP_vector<MTPMessagesFilter>(filters)
-+		)).done([=](const MTPVector<MTPmessages_SearchCounter> &result) {
++			MTP_inputMessagesFilterEmpty(),
++			MTP_int(int(mw.startTs)),
++			MTP_int(int(mw.endTs)),
++			MTP_int(0),
++			MTP_int(0),
++			MTP_int(1),
++			MTP_int(0),
++			MTP_int(0),
++			MTP_long(0)
++		)).done([=](const MTPmessages_Messages &result) {
 +			if (!weak || _cancelled) {
 +				return;
 +			}
 +			_activeRequestId = 0;
 +			_floodRetries = 0;
-+			for (const auto &c : result.v) {
-+				const auto &d = c.data();
-+				const int cnt = std::max(0, int(d.vcount().v));
-+				switch (d.vfilter().type()) {
-+				case mtpc_inputMessagesFilterPhotos: _mtPhotoTotal += cnt; break;
-+				case mtpc_inputMessagesFilterVideo: _mtVideoTotal += cnt; break;
-+				case mtpc_inputMessagesFilterVoice: _mtVoiceTotal += cnt; break;
-+				case mtpc_inputMessagesFilterRoundVideo: _mtCircleTotal += cnt; break;
-+				case mtpc_inputMessagesFilterDocument: _mtDocTotal += cnt; break;
-+				case mtpc_inputMessagesFilterMusic: _mtMusicTotal += cnt; break;
-+				case mtpc_inputMessagesFilterUrl: _mtUrlTotal += cnt; break;
-+				case mtpc_inputMessagesFilterGif: _mtGifTotal += cnt; break;
-+				case mtpc_inputMessagesFilterMyMentions: _mtMentionsTotal += cnt; break;
-+				default: break;
-+				}
++			_months[slot].exactCount += std::max(0, ExtractCount(result));
++			++_monthlySlotIdx;
++			if (_monthlySlotIdx >= 12) {
++				_monthlySlotIdx = 0;
++				++_monthlyPeerIdx;
 +			}
-+			++_counterIndex;
-+			ScheduleNext(65, [=] { RunNextCountersStep(); });
++			ScheduleNext(35, [=] { RunNextMonthlyStep(); });
 +		}).fail([=](const MTP::Error &error) {
 +			if (!weak || _cancelled) {
 +				return;
@@ -1069,12 +1747,189 @@ index 0000000..1111111
 +			const int waitMs = ParseFloodWaitMs(error.type());
 +			if (waitMs > 0 && _floodRetries < 3) {
 +				++_floodRetries;
-+				ScheduleNext(waitMs, [=] { RunNextCountersStep(); });
++				ScheduleNext(waitMs, [=] { RunNextMonthlyStep(); });
 +				return;
 +			}
 +			_floodRetries = 0;
-+			++_counterIndex;
-+			ScheduleNext(80, [=] { RunNextCountersStep(); });
++			++_monthlySlotIdx;
++			if (_monthlySlotIdx >= 12) {
++				_monthlySlotIdx = 0;
++				++_monthlyPeerIdx;
++			}
++			ScheduleNext(50, [=] { RunNextMonthlyStep(); });
++		}).send();
++	}
++
++	// Step 3: Exact 365-day media counts (filtered by _yearAgoTs.._nowTs, never all-time!).
++	void RunNextMediaStep() {
++		if (_cancelled) {
++			return;
++		}
++		if (_mediaPeerIdx >= int(_mediaOrder.size())) {
++			_callPeerIdx = 0;
++			RunNextCallDetailsStep();
++			return;
++		}
++		const auto &ps = _peers[_mediaOrder[_mediaPeerIdx]];
++		const int totalOps = std::max(1, int(_mediaOrder.size()) * kMediaFilterCount);
++		const int doneOps = _mediaPeerIdx * kMediaFilterCount + _mediaFilterIdx;
++		const int pct = 49 + int((double(doneOps) / double(totalOps)) * 14.0);
++		EmitProgress(pct, QStringLiteral(
++			"\u0421\u0447\u0438\u0442\u0430\u0435\u043C "
++			"\u043C\u0435\u0434\u0438\u0430 \u0437\u0430 \u0433\u043E\u0434: %1")
++			.arg(ps.name));
++
++		MTPMessagesFilter filter = MTP_inputMessagesFilterPhotos();
++		switch (_mediaFilterIdx) {
++		case 0: filter = MTP_inputMessagesFilterPhotos(); break;
++		case 1: filter = MTP_inputMessagesFilterVideo(); break;
++		case 2: filter = MTP_inputMessagesFilterVoice(); break;
++		case 3: filter = MTP_inputMessagesFilterRoundVideo(); break;
++		case 4: filter = MTP_inputMessagesFilterDocument(); break;
++		case 5: filter = MTP_inputMessagesFilterMusic(); break;
++		case 6: filter = MTP_inputMessagesFilterUrl(); break;
++		case 7: filter = MTP_inputMessagesFilterGif(); break;
++		default: break;
++		}
++
++		const int fIdx = _mediaFilterIdx;
++		QPointer<YearStatsCollector> weak(this);
++		_activeRequestId = _api.request(MTPmessages_Search(
++			MTP_flags(0),
++			ps.peer->input(),
++			MTP_string(),
++			MTP_inputPeerEmpty(),
++			MTP_inputPeerEmpty(),
++			MTP_vector<MTPReaction>(QVector<MTPReaction>()),
++			MTP_int(0),
++			filter,
++			MTP_int(int(_yearAgoTs)),
++			MTP_int(int(_nowTs)),
++			MTP_int(0),
++			MTP_int(0),
++			MTP_int(1),
++			MTP_int(0),
++			MTP_int(0),
++			MTP_long(0)
++		)).done([=](const MTPmessages_Messages &result) {
++			if (!weak || _cancelled) {
++				return;
++			}
++			_activeRequestId = 0;
++			_floodRetries = 0;
++			const int cnt = std::max(0, ExtractCount(result));
++			switch (fIdx) {
++			case 0: _yrPhotoTotal += cnt; break;
++			case 1: _yrVideoTotal += cnt; break;
++			case 2: _yrVoiceTotal += cnt; break;
++			case 3: _yrCircleTotal += cnt; break;
++			case 4: _yrDocTotal += cnt; break;
++			case 5: _yrMusicTotal += cnt; break;
++			case 6: _yrUrlTotal += cnt; break;
++			case 7: _yrGifTotal += cnt; break;
++			default: break;
++			}
++			++_mediaFilterIdx;
++			if (_mediaFilterIdx >= kMediaFilterCount) {
++				_mediaFilterIdx = 0;
++				++_mediaPeerIdx;
++			}
++			ScheduleNext(35, [=] { RunNextMediaStep(); });
++		}).fail([=](const MTP::Error &error) {
++			if (!weak || _cancelled) {
++				return;
++			}
++			_activeRequestId = 0;
++			const int waitMs = ParseFloodWaitMs(error.type());
++			if (waitMs > 0 && _floodRetries < 3) {
++				++_floodRetries;
++				ScheduleNext(waitMs, [=] { RunNextMediaStep(); });
++				return;
++			}
++			_floodRetries = 0;
++			++_mediaFilterIdx;
++			if (_mediaFilterIdx >= kMediaFilterCount) {
++				_mediaFilterIdx = 0;
++				++_mediaPeerIdx;
++			}
++			ScheduleNext(50, [=] { RunNextMediaStep(); });
++		}).send();
++	}
++
++	// Step 4: Exact 365-day call durations & missed calls via PhoneCalls search filter.
++	void RunNextCallDetailsStep() {
++		if (_cancelled) {
++			return;
++		}
++		if (_callPeerIdx >= int(_callOrder.size())) {
++			_historyIndex = 0;
++			_historyPage = 0;
++			_historyOffsetId = 0;
++			_currentPeerEvents.clear();
++			RunNextHistoryStep();
++			return;
++		}
++		const auto &ps = _peers[_callOrder[_callPeerIdx]];
++		EmitProgress(64, QStringLiteral(
++			"\u0421\u0447\u0438\u0442\u0430\u0435\u043C "
++			"\u0437\u0432\u043E\u043D\u043A\u0438: %1").arg(ps.name));
++
++		QPointer<YearStatsCollector> weak(this);
++		_activeRequestId = _api.request(MTPmessages_Search(
++			MTP_flags(0),
++			ps.peer->input(),
++			MTP_string(),
++			MTP_inputPeerEmpty(),
++			MTP_inputPeerEmpty(),
++			MTP_vector<MTPReaction>(QVector<MTPReaction>()),
++			MTP_int(0),
++			MTP_inputMessagesFilterPhoneCalls(MTP_flags(0)),
++			MTP_int(int(_yearAgoTs)),
++			MTP_int(int(_nowTs)),
++			MTP_int(0),
++			MTP_int(0),
++			MTP_int(100),
++			MTP_int(0),
++			MTP_int(0),
++			MTP_long(0)
++		)).done([=](const MTPmessages_Messages &result) {
++			if (!weak || _cancelled) {
++				return;
++			}
++			_activeRequestId = 0;
++			_floodRetries = 0;
++			const auto scanMsgs = [&](const QVector<MTPMessage> &msgs) {
++				for (const auto &msg : msgs) {
++					msg.match([&](const MTPDmessageService &s) {
++						ProcessServiceMessage(s);
++					}, [](const auto &) {
++					});
++				}
++			};
++			result.match([&](const MTPDmessages_messages &d) {
++				scanMsgs(d.vmessages().v);
++			}, [&](const MTPDmessages_messagesSlice &d) {
++				scanMsgs(d.vmessages().v);
++			}, [&](const MTPDmessages_channelMessages &d) {
++				scanMsgs(d.vmessages().v);
++			}, [](const MTPDmessages_messagesNotModified &) {
++			});
++			++_callPeerIdx;
++			ScheduleNext(45, [=] { RunNextCallDetailsStep(); });
++		}).fail([=](const MTP::Error &error) {
++			if (!weak || _cancelled) {
++				return;
++			}
++			_activeRequestId = 0;
++			const int waitMs = ParseFloodWaitMs(error.type());
++			if (waitMs > 0 && _floodRetries < 3) {
++				++_floodRetries;
++				ScheduleNext(waitMs, [=] { RunNextCallDetailsStep(); });
++				return;
++			}
++			_floodRetries = 0;
++			++_callPeerIdx;
++			ScheduleNext(60, [=] { RunNextCallDetailsStep(); });
 +		}).send();
 +	}
 +
@@ -1104,6 +1959,7 @@ index 0000000..1111111
 +		_currentPeerEvents.clear();
 +	}
 +
++	// Step 5: Deep history sampling (up to 800 real messages per top chat).
 +	void RunNextHistoryStep() {
 +		if (_cancelled) {
 +			return;
@@ -1121,10 +1977,9 @@ index 0000000..1111111
 +			return;
 +		}
 +
-+		const int pIdx = _historyOrder[_historyIndex];
-+		const auto &ps = _peers[pIdx];
++		const auto &ps = _peers[_historyOrder[_historyIndex]];
 +		const int total = std::max(1, int(_historyOrder.size()));
-+		const int pct = 55 + int((double(_historyIndex) / double(total)) * 41.0);
++		const int pct = 66 + int((double(_historyIndex) / double(total)) * 30.0);
 +		EmitProgress(pct, QStringLiteral(
 +			"\u0410\u043D\u0430\u043B\u0438\u0437\u0438\u0440\u0443\u0435\u043C: %1")
 +			.arg(ps.name));
@@ -1200,7 +2055,7 @@ index 0000000..1111111
 +				_historyPage = 0;
 +				_historyOffsetId = 0;
 +			}
-+			ScheduleNext(85, [=] { RunNextHistoryStep(); });
++			ScheduleNext(55, [=] { RunNextHistoryStep(); });
 +		}).fail([=](const MTP::Error &error) {
 +			if (!weak || _cancelled) {
 +				return;
@@ -1217,7 +2072,7 @@ index 0000000..1111111
 +			++_historyIndex;
 +			_historyPage = 0;
 +			_historyOffsetId = 0;
-+			ScheduleNext(90, [=] { RunNextHistoryStep(); });
++			ScheduleNext(65, [=] { RunNextHistoryStep(); });
 +		}).send();
 +	}
 +
@@ -1231,21 +2086,24 @@ index 0000000..1111111
 +		_activeDays.insert(date);
 +		_dayCounts[date] += 1;
 +
-+		const int mIdx = std::clamp(date.month() - 1, 0, 11);
-+		_monthly[mIdx] += 1;
++		_monthlySampled[std::clamp(date.month() - 1, 0, 11)] += 1;
 +		_hourly[std::clamp(time.hour(), 0, 23)] += 1;
 +		_weekday[std::clamp(date.dayOfWeek() - 1, 0, 6)] += 1;
 +
 +		const int minOfDay = time.hour() * 60 + time.minute();
-+		// Earliest morning message (04:00–12:00 preferred; otherwise raw min).
++		const auto fmtLabel = QStringLiteral("%1 (%2 %3)")
++			.arg(time.toString(QStringLiteral("HH:mm")))
++			.arg(date.day())
++			.arg(MonthGenitiveRu(date.month()));
++
++		if (minOfDay < _rawEarliestMinOfDay) {
++			_rawEarliestMinOfDay = minOfDay;
++			_rawEarliestDateLabel = fmtLabel;
++		}
 +		if (minOfDay >= 4 * 60 && minOfDay < _earliestMinOfDay) {
 +			_earliestMinOfDay = minOfDay;
-+			_earliestDateLabel = QStringLiteral("%1 (%2 %3)")
-+				.arg(time.toString(QStringLiteral("HH:mm")))
-+				.arg(date.day())
-+				.arg(MonthGenitiveRu(date.month()));
++			_earliestDateLabel = fmtLabel;
 +		}
-+		// Latest night dialog (00:00–04:59 scores highest!).
 +		const int nightScore = (time.hour() < 5)
 +			? (24 * 60 + minOfDay)
 +			: minOfDay;
@@ -1257,6 +2115,9 @@ index 0000000..1111111
 +
 +	void ProcessServiceMessage(const MTPDmessageService &s) {
 +		s.vaction().match([&](const MTPDmessageActionPhoneCall &call) {
++			if (!_seenCallIds.insert(int64_t(call.vcall_id().v)).second) {
++				return;
++			}
 +			if (const auto dur = call.vduration()) {
 +				const qint64 sec = std::max(0, int(dur->v));
 +				_callsSec += sec;
@@ -1281,7 +2142,6 @@ index 0000000..1111111
 +		if (ps.kind == PeerStats::Kind::User) {
 +			_currentPeerEvents.push_back(RawHistoryEvent{ .date = ts, .out = out });
 +		}
-+
 +		if (d.is_pinned()) {
 +			++_pinnedCount;
 +		}
@@ -1307,8 +2167,7 @@ index 0000000..1111111
 +			for (const auto &ent : entities->v) {
 +				ent.match([&](const MTPDmessageEntityUrl &u) {
 +					if (out || ps.kind == PeerStats::Kind::Channel) {
-+						const auto sub = text.mid(u.voffset().v, u.vlength().v);
-+						const auto dom = ExtractDomain(sub);
++						const auto dom = ExtractDomain(text.mid(u.voffset().v, u.vlength().v));
 +						if (!dom.isEmpty()) {
 +							_domainCounts[dom] += 1;
 +						}
@@ -1345,30 +2204,20 @@ index 0000000..1111111
 +				if (const auto doc = md.vdocument()) {
 +					doc->match([&](const MTPDdocument &docData) {
 +						_trafficBytes += std::max<qint64>(0, qint64(docData.vsize().v));
-+						bool isVoice = false;
-+						bool isCircle = false;
-+						bool isVideo = false;
-+						bool isAudio = false;
-+						bool isSticker = false;
-+						bool isAnimated = false;
++						bool isVoice = false, isCircle = false, isVideo = false;
++						bool isAudio = false, isSticker = false, isAnimated = false;
 +						qint64 dur = 0;
 +						QString packName;
 +
 +						for (const auto &attr : docData.vattributes().v) {
 +							attr.match([&](const MTPDdocumentAttributeAudio &a) {
 +								dur = std::max(dur, qint64(a.vduration().v));
-+								if (a.is_voice()) {
-+									isVoice = true;
-+								} else {
-+									isAudio = true;
-+								}
++								if (a.is_voice()) isVoice = true;
++								else isAudio = true;
 +							}, [&](const MTPDdocumentAttributeVideo &v) {
 +								dur = std::max(dur, qint64(std::llround(v.vduration().v)));
-+								if (v.is_round_message()) {
-+									isCircle = true;
-+								} else {
-+									isVideo = true;
-+								}
++								if (v.is_round_message()) isCircle = true;
++								else isVideo = true;
 +							}, [&](const MTPDdocumentAttributeSticker &st) {
 +								isSticker = true;
 +								st.vstickerset().match([&](const MTPDinputStickerSetShortName &sn) {
@@ -1385,17 +2234,13 @@ index 0000000..1111111
 +
 +						if (isSticker) {
 +							++_stickersCount;
-+							if (!packName.isEmpty()) {
-+								_stickerPackCounts[packName] += 1;
-+							}
++							if (!packName.isEmpty()) _stickerPackCounts[packName] += 1;
 +						} else if (isAnimated) {
 +							++_gifsCount;
 +						} else if (isVoice) {
 +							++_voiceCount;
 +							_voiceSec += dur;
-+							if (dur > _longestVoiceSec) {
-+								_longestVoiceSec = dur;
-+							}
++							if (dur > _longestVoiceSec) _longestVoiceSec = dur;
 +						} else if (isCircle) {
 +							++_circleCount;
 +							_circleSec += dur;
@@ -1415,12 +2260,14 @@ index 0000000..1111111
 +		}
 +
 +		if (const auto reactions = d.vreactions()) {
++			const auto &rd = reactions->data();
++			const bool hasChosenInfo = !rd.is_min();
 +			int msgReactions = 0;
-+			for (const auto &rc : reactions->data().vresults().v) {
++			for (const auto &rc : rd.vresults().v) {
 +				const auto &r = rc.data();
 +				const int cnt = std::max(0, int(r.vcount().v));
 +				msgReactions += cnt;
-+				if (r.vchosen_order()) {
++				if (hasChosenInfo && r.vchosen_order()) {
 +					++_reactionsGiven;
 +				}
 +				if (out) {
@@ -1448,32 +2295,19 @@ index 0000000..1111111
 +			selfHandle.prepend('@');
 +		}
 +
-+		// Collect rankings by category.
-+		std::vector<const PeerStats*> channels;
-+		std::vector<const PeerStats*> contacts;
-+		std::vector<const PeerStats*> groups;
-+		std::vector<const PeerStats*> bots;
++		std::vector<const PeerStats*> channels, contacts, groups, bots;
 +		qint64 totalPostsRead = 0;
 +		for (const auto &ps : _peers) {
-+			if (ps.total <= 0) {
-+				continue;
-+			}
++			if (ps.total <= 0) continue;
 +			switch (ps.kind) {
 +			case PeerStats::Kind::Channel:
 +				channels.push_back(&ps);
 +				totalPostsRead += ps.total;
 +				break;
-+			case PeerStats::Kind::User:
-+				contacts.push_back(&ps);
-+				break;
-+			case PeerStats::Kind::Group:
-+				groups.push_back(&ps);
-+				break;
-+			case PeerStats::Kind::Bot:
-+				bots.push_back(&ps);
-+				break;
-+			case PeerStats::Kind::Self:
-+				break;
++			case PeerStats::Kind::User: contacts.push_back(&ps); break;
++			case PeerStats::Kind::Group: groups.push_back(&ps); break;
++			case PeerStats::Kind::Bot: bots.push_back(&ps); break;
++			case PeerStats::Kind::Self: break;
 +			}
 +		}
 +
@@ -1485,23 +2319,19 @@ index 0000000..1111111
 +		std::sort(groups.begin(), groups.end(), byTotalDesc);
 +		std::sort(bots.begin(), bots.end(), byTotalDesc);
 +
-+		// Compute aggregate reply metrics.
 +		qint64 globalReplySum = 0;
-+		int globalReplySamples = 0;
-+		int globalFastReplies = 0;
++		int globalReplySamples = 0, globalFastReplies = 0;
 +		for (const auto &ps : _peers) {
 +			globalReplySum += ps.replySumSec;
 +			globalReplySamples += ps.replySamples;
 +			globalFastReplies += ps.fastReplies;
 +		}
-+		const int avgReplySec = globalReplySamples > 0
-+			? int(globalReplySum / globalReplySamples)
-+			: 0;
++		const int avgReplySec = globalReplySamples > 0 ? int(globalReplySum / globalReplySamples) : 0;
 +		const int fastRepliesPct = globalReplySamples > 0
 +			? int(std::llround(double(globalFastReplies) * 100.0 / double(globalReplySamples)))
 +			: 0;
 +
-+		// Top channels JSON (up to 8).
++		// Top channels (up to 8).
 +		QJsonArray topChannelsArr;
 +		const int maxChTotal = channels.empty() ? 1 : std::max(1, channels[0]->total);
 +		for (size_t i = 0; i < channels.size() && i < 8; ++i) {
@@ -1519,26 +2349,24 @@ index 0000000..1111111
 +			topChannelsArr.push_back(o);
 +		}
 +
-+		// Top contacts JSON (up to 7).
++		// Top contacts (up to 7).
 +		QJsonArray topContactsArr;
 +		const int maxCtTotal = contacts.empty() ? 1 : std::max(1, contacts[0]->total);
 +		for (size_t i = 0; i < contacts.size() && i < 7; ++i) {
 +			const auto *c = contacts[i];
-+			const auto avgReply = c->replySamples > 0
-+				? FormatDurationShort(c->replySumSec / c->replySamples)
-+				: QStringLiteral("\u2014");
-+			const int streak = LongestStreak(c->activeDays);
 +			QJsonObject o;
 +			o[QStringLiteral("name")] = c->name;
 +			o[QStringLiteral("sent")] = c->sent;
 +			o[QStringLiteral("received")] = c->received;
-+			o[QStringLiteral("avgReply")] = avgReply;
-+			o[QStringLiteral("streak")] = streak;
++			o[QStringLiteral("avgReply")] = c->replySamples > 0
++				? FormatDurationShort(c->replySumSec / c->replySamples)
++				: QStringLiteral("\u2014");
++			o[QStringLiteral("streak")] = LongestStreak(c->activeDays);
 +			o[QStringLiteral("pct")] = int(std::llround(double(c->total) * 100.0 / double(maxCtTotal)));
 +			topContactsArr.push_back(o);
 +		}
 +
-+		// Top groups JSON (up to 5).
++		// Top groups (up to 5).
 +		QJsonArray topGroupsArr;
 +		for (size_t i = 0; i < groups.size() && i < 5; ++i) {
 +			const auto *g = groups[i];
@@ -1550,7 +2378,7 @@ index 0000000..1111111
 +			topGroupsArr.push_back(o);
 +		}
 +
-+		// Top bots JSON (up to 5).
++		// Top bots (up to 5).
 +		QJsonArray topBotsArr;
 +		for (size_t i = 0; i < bots.size() && i < 5; ++i) {
 +			const auto *b = bots[i];
@@ -1561,45 +2389,50 @@ index 0000000..1111111
 +			topBotsArr.push_back(o);
 +		}
 +
-+		// Monthly stats (12 months).
-+		int peakMonthIdx = 0;
++		// Exact 12 rolling months (falls back to sampled only if exact sum is 0).
++		int exactMonthSum = 0;
++		for (int i = 0; i < 12; ++i) exactMonthSum += _months[i].exactCount;
++		int peakMonthNum = _months[11].month1To12;
 +		int peakMonthVal = 0;
-+		for (int i = 0; i < 12; ++i) {
-+			if (_monthly[i] > peakMonthVal) {
-+				peakMonthVal = _monthly[i];
-+				peakMonthIdx = i;
-+			}
-+		}
++		int mVals[12]{};
 +		QJsonArray monthlyArr;
 +		for (int i = 0; i < 12; ++i) {
++			const int val = (exactMonthSum > 0)
++				? _months[i].exactCount
++				: _monthlySampled[std::clamp(_months[i].month1To12 - 1, 0, 11)];
++			mVals[i] = val;
++			if (val > peakMonthVal) {
++				peakMonthVal = val;
++				peakMonthNum = _months[i].month1To12;
++			}
++		}
++		for (int i = 0; i < 12; ++i) {
 +			QJsonObject o;
-+			o[QStringLiteral("label")] = MonthShortRu(i + 1);
-+			o[QStringLiteral("value")] = _monthly[i];
-+			if (i == peakMonthIdx && peakMonthVal > 0) {
++			o[QStringLiteral("label")] = MonthShortRu(_months[i].month1To12);
++			o[QStringLiteral("value")] = mVals[i];
++			if (mVals[i] == peakMonthVal && peakMonthVal > 0 && _months[i].month1To12 == peakMonthNum) {
 +				o[QStringLiteral("peak")] = true;
 +			}
 +			monthlyArr.push_back(o);
 +		}
 +
-+		// Quarterly stats (4 quarters).
++		// 4 quarters over the 12 rolling windows.
 +		const int qVals[4] = {
-+			_monthly[0] + _monthly[1] + _monthly[2],
-+			_monthly[3] + _monthly[4] + _monthly[5],
-+			_monthly[6] + _monthly[7] + _monthly[8],
-+			_monthly[9] + _monthly[10] + _monthly[11],
++			mVals[0] + mVals[1] + mVals[2],
++			mVals[3] + mVals[4] + mVals[5],
++			mVals[6] + mVals[7] + mVals[8],
++			mVals[9] + mVals[10] + mVals[11],
 +		};
 +		const int qSum = std::max(1, qVals[0] + qVals[1] + qVals[2] + qVals[3]);
 +		int qPeak = 0;
 +		for (int i = 1; i < 4; ++i) {
-+			if (qVals[i] > qVals[qPeak]) {
-+				qPeak = i;
-+			}
++			if (qVals[i] > qVals[qPeak]) qPeak = i;
 +		}
 +		const QString qLabels[4] = {
-+			QStringLiteral("Q1 \u00B7 \u0417\u0438\u043C\u0430\u2013\u0412\u0435\u0441\u043D\u0430"),
-+			QStringLiteral("Q2 \u00B7 \u0412\u0435\u0441\u043D\u0430\u2013\u041B\u0435\u0442\u043E"),
-+			QStringLiteral("Q3 \u00B7 \u041B\u0435\u0442\u043E\u2013\u041E\u0441\u0435\u043D\u044C"),
-+			QStringLiteral("Q4 \u00B7 \u041E\u0441\u0435\u043D\u044C\u2013\u0417\u0438\u043C\u0430"),
++			QStringLiteral("Q1 (%1\u2013%2)").arg(MonthShortRu(_months[0].month1To12), MonthShortRu(_months[2].month1To12)),
++			QStringLiteral("Q2 (%1\u2013%2)").arg(MonthShortRu(_months[3].month1To12), MonthShortRu(_months[5].month1To12)),
++			QStringLiteral("Q3 (%1\u2013%2)").arg(MonthShortRu(_months[6].month1To12), MonthShortRu(_months[8].month1To12)),
++			QStringLiteral("Q4 (%1\u2013%2)").arg(MonthShortRu(_months[9].month1To12), MonthShortRu(_months[11].month1To12)),
 +		};
 +		QJsonArray quarterlyArr;
 +		for (int i = 0; i < 4; ++i) {
@@ -1607,20 +2440,14 @@ index 0000000..1111111
 +			o[QStringLiteral("label")] = qLabels[i];
 +			o[QStringLiteral("value")] = qVals[i];
 +			o[QStringLiteral("share")] = int(std::llround(double(qVals[i]) * 100.0 / double(qSum)));
-+			if (i == qPeak && qVals[i] > 0) {
-+				o[QStringLiteral("peak")] = true;
-+			}
++			if (i == qPeak && qVals[i] > 0) o[QStringLiteral("peak")] = true;
 +			quarterlyArr.push_back(o);
 +		}
 +
 +		// Hourly rhythm (24h normalized 0..100).
-+		int maxHour = 1;
-+		int peakHourIdx = 20;
++		int maxHour = 1, peakHourIdx = 20;
 +		for (int h = 0; h < 24; ++h) {
-+			if (_hourly[h] > maxHour) {
-+				maxHour = _hourly[h];
-+				peakHourIdx = h;
-+			}
++			if (_hourly[h] > maxHour) { maxHour = _hourly[h]; peakHourIdx = h; }
 +		}
 +		QJsonArray hourlyArr;
 +		for (int h = 0; h < 24; ++h) {
@@ -1631,22 +2458,16 @@ index 0000000..1111111
 +			.arg((peakHourIdx + 2) % 24, 2, 10, QLatin1Char('0'));
 +
 +		// Weekday rhythm.
-+		int peakWeekdayIdx = 0;
-+		int peakWeekdayVal = 0;
++		int peakWeekdayIdx = 0, peakWeekdayVal = 0;
 +		for (int i = 0; i < 7; ++i) {
-+			if (_weekday[i] > peakWeekdayVal) {
-+				peakWeekdayVal = _weekday[i];
-+				peakWeekdayIdx = i;
-+			}
++			if (_weekday[i] > peakWeekdayVal) { peakWeekdayVal = _weekday[i]; peakWeekdayIdx = i; }
 +		}
 +		QJsonArray weekdayArr;
 +		for (int i = 0; i < 7; ++i) {
 +			QJsonObject o;
 +			o[QStringLiteral("day")] = WeekdayShortRu(i + 1);
 +			o[QStringLiteral("value")] = _weekday[i];
-+			if (i == peakWeekdayIdx && peakWeekdayVal > 0) {
-+				o[QStringLiteral("peak")] = true;
-+			}
++			if (i == peakWeekdayIdx && peakWeekdayVal > 0) o[QStringLiteral("peak")] = true;
 +			weekdayArr.push_back(o);
 +		}
 +
@@ -1654,18 +2475,14 @@ index 0000000..1111111
 +		QDate peakDate;
 +		int peakDayCount = 0;
 +		for (const auto &[date, cnt] : _dayCounts) {
-+			if (cnt > peakDayCount) {
-+				peakDayCount = cnt;
-+				peakDate = date;
-+			}
++			if (cnt > peakDayCount) { peakDayCount = cnt; peakDate = date; }
 +		}
 +		const auto peakDayDateLabel = peakDate.isValid()
 +			? QStringLiteral("%1 %2").arg(peakDate.day()).arg(MonthGenitiveRu(peakDate.month()))
 +			: QStringLiteral("\u2014");
 +
 +		// Top emoji & top reactions.
-+		std::vector<std::pair<QString, int>> topReactionsVec(
-+			_reactionEmojiCounts.begin(), _reactionEmojiCounts.end());
++		std::vector<std::pair<QString, int>> topReactionsVec(_reactionEmojiCounts.begin(), _reactionEmojiCounts.end());
 +		std::sort(topReactionsVec.begin(), topReactionsVec.end(),
 +			[](const auto &a, const auto &b) { return a.second > b.second; });
 +		QJsonArray topReactionsArr;
@@ -1679,8 +2496,7 @@ index 0000000..1111111
 +		QString topEmoji = QString::fromUtf8("\xF0\x9F\x94\xA5");
 +		int topEmojiCount = 0;
 +		if (!_outEmojiCounts.empty()) {
-+			auto best = std::max_element(
-+				_outEmojiCounts.begin(), _outEmojiCounts.end(),
++			auto best = std::max_element(_outEmojiCounts.begin(), _outEmojiCounts.end(),
 +				[](const auto &a, const auto &b) { return a.second < b.second; });
 +			topEmoji = best->first;
 +			topEmojiCount = best->second;
@@ -1690,8 +2506,7 @@ index 0000000..1111111
 +		}
 +
 +		// Top domains (up to 5).
-+		std::vector<std::pair<QString, int>> topDomainsVec(
-+			_domainCounts.begin(), _domainCounts.end());
++		std::vector<std::pair<QString, int>> topDomainsVec(_domainCounts.begin(), _domainCounts.end());
 +		std::sort(topDomainsVec.begin(), topDomainsVec.end(),
 +			[](const auto &a, const auto &b) { return a.second > b.second; });
 +		const int maxDom = topDomainsVec.empty() ? 1 : std::max(1, topDomainsVec[0].second);
@@ -1705,8 +2520,7 @@ index 0000000..1111111
 +		}
 +
 +		// Top sticker packs (up to 5).
-+		std::vector<std::pair<QString, int>> topPacksVec(
-+			_stickerPackCounts.begin(), _stickerPackCounts.end());
++		std::vector<std::pair<QString, int>> topPacksVec(_stickerPackCounts.begin(), _stickerPackCounts.end());
 +		std::sort(topPacksVec.begin(), topPacksVec.end(),
 +			[](const auto &a, const auto &b) { return a.second > b.second; });
 +		QJsonArray topPacksArr;
@@ -1717,27 +2531,21 @@ index 0000000..1111111
 +			topPacksArr.push_back(o);
 +		}
 +
-+		// Estimated full-year words/chars scaled from sampled outgoing text.
-+		const int avgCharsPerMsg = _outSampled > 0
-+			? int(_outChars / _outSampled)
-+			: 0;
-+		const double avgWordsPerMsg = _outSampled > 0
-+			? double(_outWords) / double(_outSampled)
-+			: 0.0;
++		const int avgCharsPerMsg = _outSampled > 0 ? int(_outChars / _outSampled) : 0;
++		const double avgWordsPerMsg = _outSampled > 0 ? double(_outWords) / double(_outSampled) : 0.0;
 +		const qint64 estTotalChars = qint64(avgCharsPerMsg) * std::max<qint64>(_sentMsgsCount, _outSampled);
 +		const qint64 estTotalWords = qint64(std::llround(avgWordsPerMsg * double(std::max<qint64>(_sentMsgsCount, _outSampled))));
 +		const auto novelsEq = QString::number(double(estTotalWords) / 75000.0, 'f', 1).replace('.', ',');
 +
-+		// Choose combined best counts (live MTProto search counters vs sampled 365-day counts).
-+		const int voiceFinal = std::max(_voiceCount, _mtVoiceTotal);
-+		const int circleFinal = std::max(_circleCount, _mtCircleTotal);
-+		const int photoFinal = std::max(_photosCount, _mtPhotoTotal);
-+		const int videoFinal = std::max(_videosCount, _mtVideoTotal);
-+		const int docFinal = std::max(_docsCount, _mtDocTotal);
-+		const int musicFinal = std::max(_audioCount, _mtMusicTotal);
-+		const int urlFinal = std::max(_linksCount, _mtUrlTotal);
-+		const int gifFinal = std::max(_gifsCount, _mtGifTotal);
-+		const int mentionsFinal = std::max(_mentionsCount, _mtMentionsTotal);
++		// Strictly 365-day counts (NO all-time mixing!).
++		const int photoFinal = _yrPhotoTotal > 0 ? _yrPhotoTotal : _photosCount;
++		const int videoFinal = _yrVideoTotal > 0 ? _yrVideoTotal : _videosCount;
++		const int voiceFinal = _yrVoiceTotal > 0 ? _yrVoiceTotal : _voiceCount;
++		const int circleFinal = _yrCircleTotal > 0 ? _yrCircleTotal : _circleCount;
++		const int docFinal = _yrDocTotal > 0 ? _yrDocTotal : _docsCount;
++		const int musicFinal = _yrMusicTotal > 0 ? _yrMusicTotal : _audioCount;
++		const int urlFinal = _yrUrlTotal > 0 ? _yrUrlTotal : _linksCount;
++		const int gifFinal = _yrGifTotal > 0 ? _yrGifTotal : _gifsCount;
 +
 +		const int activeDaysCount = int(_activeDays.size());
 +		const int streakDays = LongestStreak(_activeDays);
@@ -1751,27 +2559,48 @@ index 0000000..1111111
 +		const auto unsentLast = _latestDraftTs > 0
 +			? QDateTime::fromSecsSinceEpoch(_latestDraftTs).time().toString(QStringLiteral("HH:mm"))
 +			: QStringLiteral("\u2014");
++		const auto earliestLabel = !_earliestDateLabel.isEmpty()
++			? _earliestDateLabel
++			: (_rawEarliestDateLabel.isEmpty() ? QStringLiteral("\u2014") : _rawEarliestDateLabel);
 +
-+		// Archetype from real dominant habit.
 +		QString archetype;
 +		if (peakHourIdx >= 23 || peakHourIdx <= 4) {
-+			// "Ночной марафонец каналов"
 +			archetype = QStringLiteral("\u041D\u043E\u0447\u043D\u043E\u0439 \u043C\u0430\u0440\u0430\u0444\u043E\u043D\u0435\u0446 \u043A\u0430\u043D\u0430\u043B\u043E\u0432");
 +		} else if (voiceFinal + circleFinal >= 500) {
-+			// "Голосовой летописец"
 +			archetype = QStringLiteral("\u0413\u043E\u043B\u043E\u0441\u043E\u0432\u043E\u0439 \u043B\u0435\u0442\u043E\u043F\u0438\u0441\u0435\u0446");
 +		} else if (_stickersCount >= 300) {
-+			// "Мастер стикеров и реакций"
 +			archetype = QStringLiteral("\u041C\u0430\u0441\u0442\u0435\u0440 \u0441\u0442\u0438\u043A\u0435\u0440\u043E\u0432 \u0438 \u0440\u0435\u0430\u043A\u0446\u0438\u0439");
 +		} else if (totalPostsRead > _totalMsgsCount) {
-+			// "Главный читатель каналов"
 +			archetype = QStringLiteral("\u0413\u043B\u0430\u0432\u043D\u044B\u0439 \u0447\u0438\u0442\u0430\u0442\u0435\u043B\u044C \u043A\u0430\u043D\u0430\u043B\u043E\u0432");
 +		} else {
-+			// "Душа всех диалогов"
 +			archetype = QStringLiteral("\u0414\u0443\u0448\u0430 \u0432\u0441\u0435\u0445 \u0434\u0438\u0430\u043B\u043E\u0433\u043E\u0432");
 +		}
 +
-+		// Media breakdown array.
++		// Real active devices breakdown from account.getAuthorizations.
++		QJsonArray devicesArr;
++		const int totalDevs = _devMobile + _devDesktop + _devWeb + _devOther;
++		if (totalDevs > 0) {
++			const auto addDev = [&](const QString &label, const QString &detail, int count) {
++				if (count <= 0) return;
++				QJsonObject o;
++				o[QStringLiteral("label")] = label;
++				o[QStringLiteral("detail")] = detail;
++				o[QStringLiteral("pct")] = int(std::llround(double(count) * 100.0 / double(totalDevs)));
++				devicesArr.push_back(o);
++			};
++			addDev(QStringLiteral("\u0421\u043C\u0430\u0440\u0442\u0444\u043E\u043D"), QStringLiteral("iOS / Android (%1)").arg(_devMobile), _devMobile);
++			addDev(QStringLiteral("\u041A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440"), QStringLiteral("Desktop (%1)").arg(_devDesktop), _devDesktop);
++			addDev(QStringLiteral("\u0411\u0440\u0430\u0443\u0437\u0435\u0440"), QStringLiteral("Web (%1)").arg(_devWeb), _devWeb);
++			addDev(QStringLiteral("\u0414\u0440\u0443\u0433\u0438\u0435"), QStringLiteral("%1 \u0441\u0435\u0441\u0441.").arg(_devOther), _devOther);
++		} else {
++			QJsonObject o;
++			o[QStringLiteral("label")] = QStringLiteral("Telegram Desktop");
++			o[QStringLiteral("detail")] = QStringLiteral("\u0442\u0435\u043A\u0443\u0449\u0430\u044F \u0441\u0435\u0441\u0441\u0438\u044F");
++			o[QStringLiteral("pct")] = 100;
++			devicesArr.push_back(o);
++		}
++
++		// Media breakdown array (all 365-day scoped!).
 +		const int maxMedia = std::max({ 1, _stickersCount, photoFinal, _forwardsCount, urlFinal, gifFinal, videoFinal, docFinal, _savedItems });
 +		const auto makeMedia = [&](const char *id, const QString &label, int count, const QString &meta) {
 +			QJsonObject o;
@@ -1784,15 +2613,14 @@ index 0000000..1111111
 +		};
 +		QJsonArray mediaArr;
 +		mediaArr.push_back(makeMedia("stickers", QStringLiteral("\u0421\u0442\u0438\u043A\u0435\u0440\u044B (\u0432 \u0432\u044B\u0431\u043E\u0440\u043A\u0435)"), _stickersCount, QStringLiteral("%1 \u043F\u0430\u043A\u043E\u0432").arg(_stickerPackCounts.size())));
-+		mediaArr.push_back(makeMedia("photos", QStringLiteral("\u0424\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0438"), photoFinal, QStringLiteral("\u0432 \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0445 \u0447\u0430\u0442\u0430\u0445")));
-+		mediaArr.push_back(makeMedia("forwards", QStringLiteral("\u041F\u0435\u0440\u0435\u0441\u043B\u0430\u043D\u043E \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439"), _forwardsCount, QStringLiteral("\u0438\u0441\u0445\u043E\u0434\u044F\u0449\u0438\u0445")));
-+		mediaArr.push_back(makeMedia("links", QStringLiteral("\u0421\u0441\u044B\u043B\u043E\u043A \u0432 \u0447\u0430\u0442\u0430\u0445"), urlFinal, topDomainsVec.empty() ? QStringLiteral("\u2014") : topDomainsVec[0].first));
-+		mediaArr.push_back(makeMedia("gifs", QStringLiteral("GIF-\u0430\u043D\u0438\u043C\u0430\u0446\u0438\u0438"), gifFinal, QStringLiteral("\u0432 \u0434\u0438\u0430\u043B\u043E\u0433\u0430\u0445")));
-+		mediaArr.push_back(makeMedia("videos", QStringLiteral("\u0412\u0438\u0434\u0435\u043E \u0438 \u043A\u043B\u0438\u043F\u044B"), videoFinal, QStringLiteral("\u0432 \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0445 \u0447\u0430\u0442\u0430\u0445")));
++		mediaArr.push_back(makeMedia("photos", QStringLiteral("\u0424\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0438"), photoFinal, QStringLiteral("\u0437\u0430 365 \u0434\u043D.")));
++		mediaArr.push_back(makeMedia("forwards", QStringLiteral("\u041F\u0435\u0440\u0435\u0441\u043B\u0430\u043D\u043E (\u0432 \u0432\u044B\u0431\u043E\u0440\u043A\u0435)"), _forwardsCount, QStringLiteral("\u0438\u0441\u0445\u043E\u0434\u044F\u0449\u0438\u0445")));
++		mediaArr.push_back(makeMedia("links", QStringLiteral("\u0421\u0441\u044B\u043B\u043E\u043A \u0437\u0430 \u0433\u043E\u0434"), urlFinal, topDomainsVec.empty() ? QStringLiteral("\u2014") : topDomainsVec[0].first));
++		mediaArr.push_back(makeMedia("gifs", QStringLiteral("GIF-\u0430\u043D\u0438\u043C\u0430\u0446\u0438\u0438"), gifFinal, QStringLiteral("\u0437\u0430 365 \u0434\u043D.")));
++		mediaArr.push_back(makeMedia("videos", QStringLiteral("\u0412\u0438\u0434\u0435\u043E \u0438 \u043A\u043B\u0438\u043F\u044B"), videoFinal, QStringLiteral("\u0437\u0430 365 \u0434\u043D.")));
 +		mediaArr.push_back(makeMedia("files", QStringLiteral("\u0424\u0430\u0439\u043B\u044B \u0438 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B"), docFinal, FormatBytesRu(_trafficBytes)));
-+		mediaArr.push_back(makeMedia("saved", QStringLiteral("\u0412 \u00AB\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u043C\u00BB"), _savedItems, QStringLiteral("\u0437\u0430 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0439 \u0433\u043E\u0434")));
++		mediaArr.push_back(makeMedia("saved", QStringLiteral("\u0412 \u00AB\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u043C\u00BB"), _savedItems, QStringLiteral("\u0437\u0430 365 \u0434\u043D.")));
 +
-+		// Text behavior rows.
 +		const auto addLV = [](QJsonArray &arr, const QString &label, const QString &val) {
 +			QJsonObject o;
 +			o[QStringLiteral("label")] = label;
@@ -1804,26 +2632,24 @@ index 0000000..1111111
 +		addLV(textBehaviorArr, QStringLiteral("\u0421\u0438\u043C\u0432\u043E\u043B\u043E\u0432 (\u043E\u0446\u0435\u043D\u043A\u0430 \u0437\u0430 \u0433\u043E\u0434)"), FormatIntRu(estTotalChars));
 +		addLV(textBehaviorArr, QStringLiteral("\u0421\u0440\u0435\u0434\u043D\u044F\u044F \u0434\u043B\u0438\u043D\u0430 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F"), QStringLiteral("%1 \u0441\u0438\u043C\u0432.").arg(avgCharsPerMsg));
 +		addLV(textBehaviorArr, QStringLiteral("\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u043E (\u0432 \u0432\u044B\u0431\u043E\u0440\u043A\u0435)"), FormatIntRu(_editedCount));
-+		addLV(textBehaviorArr, QStringLiteral("\u0417\u0430\u043A\u0440\u0435\u043F\u043B\u0451\u043D\u043D\u044B\u0445 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439"), FormatIntRu(_pinnedCount));
-+		addLV(textBehaviorArr, QStringLiteral("\u041E\u043F\u0440\u043E\u0441\u043E\u0432 \u0432 \u0447\u0430\u0442\u0430\u0445"), FormatIntRu(_pollsCount));
-+		addLV(textBehaviorArr, QStringLiteral("\u0423\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0439 @ / #\u0445\u044D\u0448\u0442\u0435\u0433\u043E\u0432"), QStringLiteral("%1 / %2").arg(FormatIntRu(mentionsFinal), FormatIntRu(_hashtagsCount)));
++		addLV(textBehaviorArr, QStringLiteral("\u0417\u0430\u043A\u0440\u0435\u043F\u043B\u0451\u043D\u043D\u044B\u0445 (\u0432 \u0432\u044B\u0431\u043E\u0440\u043A\u0435)"), FormatIntRu(_pinnedCount));
++		addLV(textBehaviorArr, QStringLiteral("\u041E\u043F\u0440\u043E\u0441\u043E\u0432 (\u0432 \u0432\u044B\u0431\u043E\u0440\u043A\u0435)"), FormatIntRu(_pollsCount));
++		addLV(textBehaviorArr, QStringLiteral("\u0423\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0439 @ / #\u0445\u044D\u0448\u0442\u0435\u0433\u043E\u0432"), QStringLiteral("%1 / %2").arg(FormatIntRu(_mentionsCount), FormatIntRu(_hashtagsCount)));
 +		addLV(textBehaviorArr, QStringLiteral("\u0420\u0435\u0430\u043A\u0446\u0438\u0439 \u043F\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043E / \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E"), QStringLiteral("%1 / %2").arg(FormatIntRu(_reactionsGiven), FormatIntRu(_reactionsReceived)));
-+		addLV(textBehaviorArr, QStringLiteral("\u041F\u0430\u043F\u043E\u043A \u0447\u0430\u0442\u043E\u0432 / \u0432 \u0430\u0440\u0445\u0438\u0432\u0435"), QStringLiteral("%1 / %2").arg(_foldersCount).arg(_archivedChats));
++		addLV(textBehaviorArr, QStringLiteral("\u041F\u0430\u043F\u043E\u043A / \u0432 \u0430\u0440\u0445\u0438\u0432\u0435 / \u0432 \u0431\u043B\u043E\u043A\u0435"), QStringLiteral("%1 / %2 / %3").arg(_foldersCount).arg(_archivedChats).arg(_blockedCount));
 +
-+		// Year records rows.
 +		QJsonArray recordsArr;
-+		addLV(recordsArr, QStringLiteral("\u0421\u0430\u043C\u044B\u0439 \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0439 \u0434\u0435\u043D\u044C"), peakDayCount > 0 ? QStringLiteral("%1 \u00B7 %2 \u0441\u043E\u043E\u0431\u0449.").arg(peakDayDateLabel).arg(peakDayCount) : QStringLiteral("\u2014"));
-+		addLV(recordsArr, QStringLiteral("\u0421\u0430\u043C\u043E\u0435 \u0440\u0430\u043D\u043D\u0435\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435"), _earliestDateLabel.isEmpty() ? QStringLiteral("\u2014") : _earliestDateLabel);
++		addLV(recordsArr, QStringLiteral("\u0421\u0430\u043C\u044B\u0439 \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0439 \u0434\u0435\u043D\u044C (\u0432 \u0432\u044B\u0431\u043E\u0440\u043A\u0435)"), peakDayCount > 0 ? QStringLiteral("%1 \u00B7 %2 \u0441\u043E\u043E\u0431\u0449.").arg(peakDayDateLabel).arg(peakDayCount) : QStringLiteral("\u2014"));
++		addLV(recordsArr, QStringLiteral("\u0421\u0430\u043C\u043E\u0435 \u0440\u0430\u043D\u043D\u0435\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435"), earliestLabel);
 +		addLV(recordsArr, QStringLiteral("\u0421\u0430\u043C\u044B\u0439 \u043F\u043E\u0437\u0434\u043D\u0438\u0439 \u0434\u0438\u0430\u043B\u043E\u0433"), _latestDialogTime);
 +		addLV(recordsArr, QStringLiteral("\u0421\u0430\u043C\u043E\u0435 \u0434\u043B\u0438\u043D\u043D\u043E\u0435 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u043E\u0435"), FormatDurationShort(_longestVoiceSec));
 +		addLV(recordsArr, QStringLiteral("\u0421\u0430\u043C\u044B\u0439 \u0434\u043E\u043B\u0433\u0438\u0439 \u0437\u0432\u043E\u043D\u043E\u043A"), FormatDurationShort(_longestCallSec));
 +		addLV(recordsArr, QStringLiteral("\u041F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u043D\u044B\u0445 \u0437\u0432\u043E\u043D\u043A\u043E\u0432"), FormatIntRu(_callsMissed));
 +		addLV(recordsArr, QStringLiteral("\u0411\u044B\u0441\u0442\u0440\u044B\u0445 \u043E\u0442\u0432\u0435\u0442\u043E\u0432 (< 1 \u043C\u0438\u043D)"), QStringLiteral("%1%").arg(fastRepliesPct));
 +		addLV(recordsArr, QStringLiteral("\u0421\u0440\u0435\u0434\u043D\u0435\u0435 \u0432\u0440\u0435\u043C\u044F \u043E\u0442\u0432\u0435\u0442\u0430"), avgReplySec > 0 ? FormatDurationShort(avgReplySec) : QStringLiteral("\u2014"));
-+		addLV(recordsArr, QStringLiteral("\u0410\u0443\u0434\u0438\u043E\u0444\u0430\u0439\u043B\u043E\u0432 \u0432 \u0447\u0430\u0442\u0430\u0445"), QStringLiteral("%1 (%2)").arg(FormatIntRu(musicFinal), FormatDurationShort(_audioSec)));
-+		addLV(recordsArr, QStringLiteral("\u0427\u0435\u0440\u043D\u043E\u0432\u0438\u043A\u043E\u0432 \u0441\u0435\u0439\u0447\u0430\u0441"), FormatIntRu(_unsentDrafts));
++		addLV(recordsArr, QStringLiteral("\u0410\u0443\u0434\u0438\u043E\u0444\u0430\u0439\u043B\u043E\u0432 \u0437\u0430 \u0433\u043E\u0434"), QStringLiteral("%1 (%2)").arg(FormatIntRu(musicFinal), FormatDurationShort(_audioSec)));
++		addLV(recordsArr, QStringLiteral("\u0427\u0435\u0440\u043D\u043E\u0432\u0438\u043A\u043E\u0432 \u0432 \u043E\u0431\u043B\u0430\u043A\u0435"), FormatIntRu(_unsentDrafts));
 +
-+		// Profile object.
 +		QJsonObject p;
 +		p[QStringLiteral("name")] = selfName;
 +		p[QStringLiteral("initials")] = MakeInitials(selfName);
@@ -1865,7 +2691,7 @@ index 0000000..1111111
 +		p[QStringLiteral("trafficGb")] = FormatBytesRu(_trafficBytes);
 +		p[QStringLiteral("peakWindow")] = peakWindow;
 +		p[QStringLiteral("peakWeekday")] = WeekdayFullRu(peakWeekdayIdx + 1);
-+		p[QStringLiteral("peakMonth")] = MonthFullRu(peakMonthIdx + 1);
++		p[QStringLiteral("peakMonth")] = MonthFullRu(peakMonthNum);
 +		p[QStringLiteral("peakMonthCount")] = peakMonthVal;
 +		p[QStringLiteral("peakDayDate")] = peakDayDateLabel;
 +		p[QStringLiteral("peakDayCount")] = peakDayCount;
@@ -1876,11 +2702,11 @@ index 0000000..1111111
 +		p[QStringLiteral("deletedCount")] = 0;
 +		p[QStringLiteral("pinnedCount")] = _pinnedCount;
 +		p[QStringLiteral("pollsVoted")] = _pollsCount;
-+		p[QStringLiteral("mentionsCount")] = mentionsFinal;
++		p[QStringLiteral("mentionsCount")] = _mentionsCount;
 +		p[QStringLiteral("hashtagsCount")] = _hashtagsCount;
 +		p[QStringLiteral("foldersCount")] = _foldersCount;
 +		p[QStringLiteral("archivedChats")] = _archivedChats;
-+		p[QStringLiteral("blockedBots")] = 0;
++		p[QStringLiteral("blockedBots")] = _blockedCount;
 +		p[QStringLiteral("unsentDrafts")] = _unsentDrafts;
 +		p[QStringLiteral("unsentLastTime")] = unsentLast;
 +		p[QStringLiteral("topEmoji")] = topEmoji;
@@ -1896,15 +2722,8 @@ index 0000000..1111111
 +		p[QStringLiteral("linksSent")] = urlFinal;
 +		p[QStringLiteral("savedItems")] = _savedItems;
 +
-+		// Only report client breakdown we actually know (Desktop session).
-+		QJsonArray devicesArr;
-+		QJsonObject desktopDev;
-+		desktopDev[QStringLiteral("label")] = QStringLiteral("Telegram Desktop");
-+		desktopDev[QStringLiteral("detail")] = QStringLiteral("\u0442\u0435\u043A\u0443\u0449\u0430\u044F \u0441\u0435\u0441\u0441\u0438\u044F");
-+		desktopDev[QStringLiteral("pct")] = 100;
-+		devicesArr.push_back(desktopDev);
-+
 +		QJsonObject root;
++		root[QStringLiteral("schemaVersion")] = kSchemaVersion;
 +		root[QStringLiteral("profile")] = p;
 +		root[QStringLiteral("monthlyStats")] = monthlyArr;
 +		root[QStringLiteral("quarterlyStats")] = quarterlyArr;
@@ -1937,12 +2756,23 @@ index 0000000..1111111
 +	qint64 _nowTs = 0;
 +	qint64 _yearAgoTs = 0;
 +	int _year = 2026;
++	std::array<MonthWindow, 12> _months{};
 +
 +	std::vector<PeerStats> _peers;
++	std::vector<int> _monthlyOrder;
++	std::vector<int> _mediaOrder;
++	std::vector<int> _callOrder;
 +	std::vector<int> _historyOrder;
++	std::set<int64_t> _seenCallIds;
++
++	int _metaStep = 0;
 +	int _searchIndex = 0;
 +	int _searchSubStep = 0;
-+	int _counterIndex = 0;
++	int _monthlyPeerIdx = 0;
++	int _monthlySlotIdx = 0;
++	int _mediaPeerIdx = 0;
++	int _mediaFilterIdx = 0;
++	int _callPeerIdx = 0;
 +	int _historyIndex = 0;
 +	int _historyPage = 0;
 +	int _historyOffsetId = 0;
@@ -1954,12 +2784,18 @@ index 0000000..1111111
 +	int _unsentDrafts = 0;
 +	qint64 _latestDraftTs = 0;
 +	int _savedItems = 0;
++	int _blockedCount = 0;
++
++	int _devMobile = 0;
++	int _devDesktop = 0;
++	int _devWeb = 0;
++	int _devOther = 0;
 +
 +	qint64 _totalMsgsCount = 0;
 +	qint64 _sentMsgsCount = 0;
 +	qint64 _receivedMsgsCount = 0;
 +
-+	std::array<int, 12> _monthly{};
++	std::array<int, 12> _monthlySampled{};
 +	std::array<int, 24> _hourly{};
 +	std::array<int, 7> _weekday{};
 +	std::map<QDate, int> _dayCounts;
@@ -2005,18 +2841,19 @@ index 0000000..1111111
 +
 +	int _earliestMinOfDay = 24 * 60;
 +	QString _earliestDateLabel;
++	int _rawEarliestMinOfDay = 24 * 60;
++	QString _rawEarliestDateLabel;
 +	int _latestNightScore = -1;
 +	QString _latestDialogTime;
 +
-+	int _mtPhotoTotal = 0;
-+	int _mtVideoTotal = 0;
-+	int _mtVoiceTotal = 0;
-+	int _mtCircleTotal = 0;
-+	int _mtDocTotal = 0;
-+	int _mtMusicTotal = 0;
-+	int _mtUrlTotal = 0;
-+	int _mtGifTotal = 0;
-+	int _mtMentionsTotal = 0;
++	int _yrPhotoTotal = 0;
++	int _yrVideoTotal = 0;
++	int _yrVoiceTotal = 0;
++	int _yrCircleTotal = 0;
++	int _yrDocTotal = 0;
++	int _yrMusicTotal = 0;
++	int _yrUrlTotal = 0;
++	int _yrGifTotal = 0;
 +};
 +
 +class YearStatsLayer final : public Ui::LayerWidget {
@@ -2085,17 +2922,14 @@ index 0000000..1111111
 +		layout->addWidget(title);
 +		layout->addStretch(1);
 +
-+		const auto btnStyle = QStringLiteral(
-+			"QPushButton { color:#e4e4e7; background:rgba(255,255,255,0.08); border:none; "
-+			"border-radius:12px; padding:4px 12px; font-size:12px; font-weight:500; }"
-+			"QPushButton:hover { background:rgba(255,255,255,0.16); color:#ffffff; }");
-+
 +		auto *refreshBtn = new QPushButton(
-+			// "Обновить"
 +			QStringLiteral("\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C"),
 +			_header);
 +		refreshBtn->setCursor(Qt::PointingHandCursor);
-+		refreshBtn->setStyleSheet(btnStyle);
++		refreshBtn->setStyleSheet(QStringLiteral(
++			"QPushButton { color:#e4e4e7; background:rgba(255,255,255,0.08); border:none; "
++			"border-radius:12px; padding:4px 12px; font-size:12px; font-weight:500; }"
++			"QPushButton:hover { background:rgba(255,255,255,0.16); color:#ffffff; }"));
 +		connect(refreshBtn, &QPushButton::clicked, this, [=] {
 +			restartScan(true);
 +		});
@@ -2153,7 +2987,7 @@ index 0000000..1111111
 +			}
 +		}
 +
-+		// Native Qt fallback inside the same Telegram Desktop layer (never opens external browser).
++		// Native Qt fallback inside the same Telegram Desktop layer.
 +		_fallbackScroll = new QScrollArea(this);
 +		_fallbackScroll->setWidgetResizable(true);
 +		_fallbackScroll->setStyleSheet(QStringLiteral(
@@ -2197,17 +3031,13 @@ index 0000000..1111111
 +		_collector = new YearStatsCollector(
 +			&_controller->session(),
 +			[weak](int pct, const QString &phrase) {
-+				if (!weak) {
-+					return;
-+				}
++				if (!weak) return;
 +				weak->_lastProgressPct = pct;
 +				weak->_lastProgressPhrase = phrase;
 +				weak->pushProgress(pct, phrase);
 +			},
 +			[weak](const QJsonObject &bundle) {
-+				if (!weak) {
-+					return;
-+				}
++				if (!weak) return;
 +				weak->_hasBundle = true;
 +				weak->_latestBundle = bundle;
 +				weak->flushToWebview();
@@ -2223,7 +3053,14 @@ index 0000000..1111111
 +		_lastProgressPhrase = QStringLiteral(
 +			"\u041E\u0431\u043D\u043E\u0432\u043B\u044F\u0435\u043C "
 +			"\u0434\u0430\u043D\u043D\u044B\u0435 \u0437\u0430 \u0433\u043E\u0434\u2026");
++		if (_webview && _webviewReady) {
++			_webview->eval(QByteArrayLiteral(
++				"window.__tgOnResetScan&&window.__tgOnResetScan();"));
++		}
 +		pushProgress(0, _lastProgressPhrase);
++		if (_fallbackBody) {
++			_fallbackBody->clear();
++		}
 +		if (_collector) {
 +			_collector->cancel();
 +			_collector->start(forceRefresh);
@@ -2235,29 +3072,21 @@ index 0000000..1111111
 +			QJsonObject o;
 +			o[QStringLiteral("pct")] = pct;
 +			o[QStringLiteral("phrase")] = phrase;
-+			const auto payload = EscapeForJsEval(
-+				QJsonDocument(o).toJson(QJsonDocument::Compact));
++			const auto payload = EscapeForJsEval(QJsonDocument(o).toJson(QJsonDocument::Compact));
 +			_webview->eval(
 +				QByteArrayLiteral("window.__tgOnProgress&&window.__tgOnProgress(")
 +				+ payload
 +				+ QByteArrayLiteral(");"));
 +		}
-+		if (_fallbackBar) {
-+			_fallbackBar->setValue(pct);
-+		}
-+		if (_fallbackStatus) {
-+			_fallbackStatus->setText(phrase);
-+		}
++		if (_fallbackBar) _fallbackBar->setValue(pct);
++		if (_fallbackStatus) _fallbackStatus->setText(phrase);
 +	}
 +
 +	void flushToWebview() {
-+		if (!_webview || !_webviewReady) {
-+			return;
-+		}
++		if (!_webview || !_webviewReady) return;
 +		pushProgress(_lastProgressPct, _lastProgressPhrase);
 +		if (_hasBundle) {
-+			const auto payload = EscapeForJsEval(
-+				QJsonDocument(_latestBundle).toJson(QJsonDocument::Compact));
++			const auto payload = EscapeForJsEval(QJsonDocument(_latestBundle).toJson(QJsonDocument::Compact));
 +			_webview->eval(
 +				QByteArrayLiteral("window.__tgOnStats&&window.__tgOnStats(")
 +				+ payload
@@ -2266,15 +3095,11 @@ index 0000000..1111111
 +	}
 +
 +	void renderFallback(const QJsonObject &bundle) {
-+		if (!_fallbackBody) {
-+			return;
-+		}
++		if (!_fallbackBody) return;
 +		const auto p = bundle.value(QStringLiteral("profile")).toObject();
 +		QString html;
-+		html += QStringLiteral("<h2>%1</h2>")
-+			.arg(p.value(QStringLiteral("name")).toString().toHtmlEscaped());
-+		html += QStringLiteral("<p style='color:#93c5fd;'>%1</p>")
-+			.arg(p.value(QStringLiteral("archetype")).toString().toHtmlEscaped());
++		html += QStringLiteral("<h2>%1</h2>").arg(p.value(QStringLiteral("name")).toString().toHtmlEscaped());
++		html += QStringLiteral("<p style='color:#93c5fd;'>%1</p>").arg(p.value(QStringLiteral("archetype")).toString().toHtmlEscaped());
 +		html += QStringLiteral("<p><b>\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439:</b> %1 (\u0432\u044B: %2, \u0432\u0430\u043C: %3)<br>")
 +			.arg(FormatIntRu(qint64(p.value(QStringLiteral("totalMessages")).toDouble())))
 +			.arg(FormatIntRu(qint64(p.value(QStringLiteral("sentMessages")).toDouble())))
@@ -2294,9 +3119,7 @@ index 0000000..1111111
 +			.arg(p.value(QStringLiteral("unsentDrafts")).toInt());
 +
 +		const auto appendList = [&](const QString &heading, const QJsonArray &arr, const QString &countKey) {
-+			if (arr.isEmpty()) {
-+				return;
-+			}
++			if (arr.isEmpty()) return;
 +			html += QStringLiteral("<h3>%1</h3><ol>").arg(heading);
 +			for (const auto &v : arr) {
 +				const auto o = v.toObject();
@@ -2320,16 +3143,10 @@ index 0000000..1111111
 +	void layoutChildren() {
 +		const int w = width();
 +		const int h = height();
-+		if (_header) {
-+			_header->setGeometry(0, 0, w, kHeaderHeight);
-+		}
++		if (_header) _header->setGeometry(0, 0, w, kHeaderHeight);
 +		const int bodyH = std::max(0, h - kHeaderHeight);
-+		if (_webview && _webview->widget()) {
-+			_webview->widget()->setGeometry(0, kHeaderHeight, w, bodyH);
-+		}
-+		if (_fallbackScroll) {
-+			_fallbackScroll->setGeometry(0, kHeaderHeight, w, bodyH);
-+		}
++		if (_webview && _webview->widget()) _webview->widget()->setGeometry(0, kHeaderHeight, w, bodyH);
++		if (_fallbackScroll) _fallbackScroll->setGeometry(0, kHeaderHeight, w, bodyH);
 +	}
 +
 +	not_null<Window::SessionController*> _controller;
