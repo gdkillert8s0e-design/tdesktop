@@ -68,7 +68,7 @@ index 935f0eb..210f717 100644
  
  void InnerWidget::repaintSearchResult(int index) {
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp b/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
-index bcdf9cc..21740e7 100644
+index bcdf9cc..619fe15 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp
 @@ -36,6 +36,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -80,7 +80,7 @@ index bcdf9cc..21740e7 100644
  #include "apiwrap.h"
  #include "api/api_peer_photo.h"
  #include "lang/lang_keys.h"
-@@ -313,6 +315,46 @@ object_ptr<Ui::RpWidget> InnerWidget::setupContent(
+@@ -313,6 +315,43 @@ object_ptr<Ui::RpWidget> InnerWidget::setupContent(
  			});
  		}, raw->lifetime());
  		stack.addPlainSeparator();
@@ -106,19 +106,16 @@ index bcdf9cc..21740e7 100644
 +		} else if (!_peer->isSelf() && !_topic && !_sublist && !_savedMessages) {
 +			auto totalWrap = object_ptr<Ui::SlideWrap<Ui::SettingsButton>>(
 +				result.data(),
-+				object_ptr<Ui::SettingsButton>(
++				Mod::CreateChatTotalButton(
 +					result.data(),
-+					rpl::single(QString()),
++					_controller->parentController(),
++					_peer,
 +					st::infoSharedMediaButton));
 +			object_ptr<FloatingIcon>(
 +				totalWrap->entity(),
 +				st::infoIconMediaPoll,
 +				st::infoSharedMediaButtonIconPosition)->show();
 +			totalWrap->toggleOn(rpl::single(true));
-+			Mod::AttachChatTotalButton(
-+				totalWrap->entity(),
-+				_controller->parentController(),
-+				_peer);
 +			stack.add(Section{
 +				.widget = std::move(totalWrap),
 +				.shown = rpl::single(true),
@@ -128,7 +125,7 @@ index bcdf9cc..21740e7 100644
  			.widget = std::move(tabsHost),
  			.shown = raw->heightValue() | rpl::map(_1 > 0),
 diff --git a/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp b/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp
-index d56d680..dd55f12 100644
+index d56d680..30fb4d3 100644
 --- a/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp
 +++ b/Telegram/SourceFiles/info/profile/info_profile_shared_media_classic.cpp
 @@ -27,6 +27,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
@@ -140,7 +137,7 @@ index d56d680..dd55f12 100644
  #include "ui/text/text_utilities.h"
  #include "ui/widgets/buttons.h"
  #include "ui/wrap/slide_wrap.h"
-@@ -240,6 +242,49 @@ namespace {
+@@ -240,6 +242,46 @@ namespace {
  	return wrap->entity();
  }
  
@@ -173,24 +170,21 @@ index d56d680..dd55f12 100644
 +	auto wrap = parent->add(
 +		object_ptr<Ui::SlideWrap<Ui::SettingsButton>>(
 +			parent,
-+			object_ptr<Ui::SettingsButton>(
++			Mod::CreateChatTotalButton(
 +				parent,
-+				rpl::single(QString()),
++				controller->parentController(),
++				peer,
 +				st::infoSharedMediaButton)));
 +	wrap->setDuration(st::infoSlideDuration);
 +	wrap->toggleOn(rpl::single(true));
 +	tracker.track(wrap);
-+	Mod::AttachChatTotalButton(
-+		wrap->entity(),
-+		controller->parentController(),
-+		peer);
 +	return wrap->entity();
 +}
 +
  } // namespace
  
  object_ptr<Ui::SlideWrap<Ui::RpWidget>> SetupSharedMediaClassic(
-@@ -340,9 +385,41 @@ object_ptr<Ui::SlideWrap<Ui::RpWidget>> SetupSharedMediaClassic(
+@@ -340,9 +382,41 @@ object_ptr<Ui::SlideWrap<Ui::RpWidget>> SetupSharedMediaClassic(
  			st::infoSharedMediaButtonIconPosition);
  	};
  
@@ -274,10 +268,10 @@ index 155d6c6..949eb58 100644
  	};
 diff --git a/Telegram/SourceFiles/mod/mod_chat_total.h b/Telegram/SourceFiles/mod/mod_chat_total.h
 new file mode 100644
-index 0000000..c18af7b
+index 0000000..44cfb1a
 --- /dev/null
 +++ b/Telegram/SourceFiles/mod/mod_chat_total.h
-@@ -0,0 +1,433 @@
+@@ -0,0 +1,446 @@
 +/*
 +This file is part of Telegram Desktop,
 +the official desktop application for the Telegram messaging service.
@@ -288,6 +282,7 @@ index 0000000..c18af7b
 +#pragma once
 +
 +#include "base/algorithm.h"
++#include "base/object_ptr.h"
 +#include "data/data_peer.h"
 +#include "data/data_session.h"
 +#include "data/data_user.h"
@@ -302,8 +297,11 @@ index 0000000..c18af7b
 +#include <QtWidgets/QLabel>
 +#include <QtWidgets/QWidget>
 +
++#include <rpl/variable.h>
++
 +#include <algorithm>
 +#include <map>
++#include <memory>
 +
 +namespace Mod {
 +
@@ -540,30 +538,38 @@ index 0000000..c18af7b
 +
 +} // namespace ChatTotalDetail
 +
-+// Attaches live total-messages loading + click breakdown toast to a Profile button.
-+inline void AttachChatTotalButton(
-+		not_null<Ui::SettingsButton*> button,
++// Creates a SettingsButton whose label reactively displays the total message
++// count (and shows the "sent / received" breakdown toast on click).
++[[nodiscard]] inline object_ptr<Ui::SettingsButton> CreateChatTotalButton(
++		QWidget *parent,
 +		not_null<Window::SessionController*> controller,
-+		not_null<PeerData*> peer) {
++		not_null<PeerData*> peer,
++		const style::SettingsButton &st) {
 +	const bool isBroadcast = peer->isBroadcast();
 +	const auto peerId = peer->id;
 +	ChatTotalInfo cached;
 +	const bool hasCached = ChatTotalDetail::TryGetCached(peer, cached);
-+	button->setText(hasCached
++	auto text = std::make_shared<rpl::variable<QString>>(hasCached
 +		? ChatTotalDetail::FormatRowLabel(cached, isBroadcast)
 +		: ChatTotalDetail::LoadingRowLabel(isBroadcast));
 +
-+	auto *fetcher = new ChatTotalDetail::PeerTotalFetcher(&controller->session(), button.get());
-+	QPointer<Ui::SettingsButton> weakBtn(button.get());
++	auto result = object_ptr<Ui::SettingsButton>(
++		parent,
++		text->value(),
++		st);
++
++	auto *fetcher = new ChatTotalDetail::PeerTotalFetcher(
++		&controller->session(),
++		result.data());
 +	QPointer<ChatTotalDetail::PeerTotalFetcher> weakFetcher(fetcher);
 +
 +	const auto runFetch = [=](not_null<PeerData*> target) {
-+		if (!weakBtn || !weakFetcher) {
++		if (!weakFetcher) {
 +			return;
 +		}
-+		weakFetcher->fetch(target, [weakBtn, isBroadcast](const ChatTotalInfo &info) {
-+			if (weakBtn) {
-+				weakBtn->setText(ChatTotalDetail::FormatRowLabel(info, isBroadcast));
++		weakFetcher->fetch(target, [weakFetcher, text, isBroadcast](const ChatTotalInfo &info) {
++			if (weakFetcher) {
++				*text = ChatTotalDetail::FormatRowLabel(info, isBroadcast);
 +			}
 +		});
 +	};
@@ -572,7 +578,7 @@ index 0000000..c18af7b
 +		runFetch(peer);
 +	}
 +
-+	button->addClickHandler([=] {
++	result->addClickHandler([=] {
 +		const auto p = controller->session().data().peerLoaded(peerId);
 +		if (!p) {
 +			return;
@@ -584,6 +590,7 @@ index 0000000..c18af7b
 +			runFetch(p);
 +		}
 +	});
++	return result;
 +}
 +
 +// Inline banner right underneath Dialogs::InnerWidget's chat search header.
