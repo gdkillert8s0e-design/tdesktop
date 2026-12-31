@@ -271,7 +271,7 @@ new file mode 100644
 index 0000000..44cfb1a
 --- /dev/null
 +++ b/Telegram/SourceFiles/mod/mod_chat_total.h
-@@ -0,0 +1,446 @@
+@@ -0,0 +1,448 @@
 +/*
 +This file is part of Telegram Desktop,
 +the official desktop application for the Telegram messaging service.
@@ -635,9 +635,10 @@ index 0000000..44cfb1a
 +	auto *banner = parent->findChild<QLabel*>(
 +		QStringLiteral("mod_chat_total_banner"),
 +		Qt::FindDirectChildrenOnly);
-+	auto *fetcher = parent->findChild<ChatTotalDetail::PeerTotalFetcher*>(
-+		QStringLiteral("mod_chat_total_fetcher"),
-+		Qt::FindDirectChildrenOnly);
++	auto *fetcher = static_cast<ChatTotalDetail::PeerTotalFetcher*>(
++		parent->findChild<QObject*>(
++			QStringLiteral("mod_chat_total_fetcher"),
++			Qt::FindDirectChildrenOnly));
 +	if (fetcher) {
 +		fetcher->cancel();
 +	}
@@ -677,9 +678,10 @@ index 0000000..44cfb1a
 +		.arg(bgColor.name(QColor::HexRgb))
 +		.arg(fgColor.name(QColor::HexRgb)));
 +
-+	auto *fetcher = parent->findChild<ChatTotalDetail::PeerTotalFetcher*>(
-+		QStringLiteral("mod_chat_total_fetcher"),
-+		Qt::FindDirectChildrenOnly);
++	auto *fetcher = static_cast<ChatTotalDetail::PeerTotalFetcher*>(
++		parent->findChild<QObject*>(
++			QStringLiteral("mod_chat_total_fetcher"),
++			Qt::FindDirectChildrenOnly));
 +	if (!fetcher) {
 +		fetcher = new ChatTotalDetail::PeerTotalFetcher(session, parent);
 +		fetcher->setObjectName(QStringLiteral("mod_chat_total_fetcher"));
